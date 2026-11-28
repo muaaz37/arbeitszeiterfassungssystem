@@ -58,10 +58,21 @@ class BenutzerlisteTests @Autowired constructor(
 
     @Test
     fun `Benutzerliste erfordert Anmeldung und ein aktives Konto mit Verwaltungsberechtigung`() {
-        mvc.get(pfad).andExpect { status { isUnauthorized() } }
+        mvc.get(pfad).andExpect {
+            status { isUnauthorized() }
+            header { exists("WWW-Authenticate") }
+            jsonPath("$.code") { value("ANMELDUNG_ERFORDERLICH") }
+            jsonPath("$.message") { isNotEmpty() }
+            jsonPath("$.status") { value(401) }
+        }
         for (konto in listOf(kontoMitRollen("MITARBEITER"), kontoMitRollen("ADMINISTRATION", aktiv = false))) {
             mvc.get(pfad) { with(jwt().jwt { it.subject(konto.keycloakId) }) }
-                .andExpect { status { isForbidden() } }
+                .andExpect {
+                    status { isForbidden() }
+                    jsonPath("$.code") { value("ZUGRIFF_VERWEIGERT") }
+                    jsonPath("$.message") { isNotEmpty() }
+                    jsonPath("$.status") { value(403) }
+                }
         }
     }
 }
