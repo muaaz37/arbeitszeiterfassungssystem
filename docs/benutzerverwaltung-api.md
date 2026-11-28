@@ -70,3 +70,15 @@ Ein aktiver Administrator sendet `PATCH /api/v1/benutzer/{id}` mit der internen 
 PostgreSQL sperrt die betroffene Kontozeile während der Änderung. Nach einer Ablehnung durch Keycloak wird die lokale Transaktion zurückgerollt. Bei einem Timeout kann die Adresse in Keycloak bereits geändert sein. Bei einem fehlgeschlagenen Commit kann der Datenbankstand unklar sein. In beiden Fällen anhand der protokollierten internen ID und Keycloak-ID zuerst die aktuellen Adressen in beiden Systemen vergleichen. Nach Klärung der gewünschten Adresse diese bei Bedarf per PATCH erneut setzen und beide Systeme prüfen.
 
 Der lokale Integrationstest mit Keycloak und PostgreSQL bestätigte die neue E-Mail-Adresse in beiden Systemen nach `204`. Ein gezielt ausgelöster Fehler beim PostgreSQL-Commit lieferte `500 ABGLEICH_ERFORDERLICH`. Nach Prüfung der abweichenden Adressen führte ein erneuter PATCH beide Systeme auf die gewünschte Adresse zusammen.
+
+## Kontostatus ändern
+
+Ein aktiver Administrator setzt den gewünschten Zustand über `PATCH /api/v1/benutzer/{id}/status`. Das Feld `aktiv` ist erforderlich und akzeptiert die JSON-Werte `true` und `false`. Bei `204 No Content` haben PostgreSQL und Keycloak die Änderung bestätigt. Das Konto bleibt mit seinen Rollen und seiner Mitarbeiterzuordnung in der Benutzerliste sichtbar.
+
+Ein ungültiger Wert liefert `400 EINGABE_UNGUELTIG`, eine unbekannte interne ID `404 BENUTZER_NICHT_GEFUNDEN`. Der Versuch, ein Konto mit der Rolle `ADMINISTRATION` zu deaktivieren, liefert vorläufig `409 ADMIN_DEAKTIVIERUNG_GESPERRT`. Das gilt auch für Konten mit mehreren Rollen.
+
+Gleichzeitige Statuswechsel desselben Kontos werden über die PostgreSQL-Kontozeile serialisiert. Bestätigt Keycloak die Deaktivierung nicht, antwortet die API mit `502 IDENTITAETSANBIETER_FEHLER` und übernimmt die lokale Sperre. Ein zuvor ausgestelltes JWT erhält beim nächsten geschützten Aufruf `403`. Schlägt die Aktivierung eines gesperrten Kontos fehl, bleibt es lokal gesperrt. Scheitert die Datenbanktransaktion nach dem Aufruf von Keycloak, fordert `500 ABGLEICH_ERFORDERLICH` einen Abgleich an.
+
+Für den Abgleich den lokalen Status und den Keycloak-Status anhand der protokollierten IDs vergleichen. Danach den fachlich gewünschten Status per PATCH erneut setzen. Auch bei bereits passendem lokalem Status synchronisiert der Endpunkt Keycloak erneut. Eine fehlgeschlagene Deaktivierung wird mit `aktiv: false` nachgeholt.
+
+Im lokalen Test mit Keycloak und PostgreSQL lieferte die Deaktivierung eines Mitarbeiters `204`. Sein vorhandenes JWT erhielt danach `403`, eine neue Anmeldung wurde abgewiesen. Die Reaktivierung lieferte `204`, danach funktionierten sowohl der API-Zugriff als auch eine neue Anmeldung. Der Deaktivierungsversuch beim Administrator lieferte `409`.
