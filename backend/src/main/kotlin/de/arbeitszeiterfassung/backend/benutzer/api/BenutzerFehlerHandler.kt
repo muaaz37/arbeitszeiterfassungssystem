@@ -1,6 +1,8 @@
 package de.arbeitszeiterfassung.backend.benutzer.api
 
 import de.arbeitszeiterfassung.backend.benutzer.application.AnlageAbgleichErforderlich
+import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerNichtGefunden
+import de.arbeitszeiterfassung.backend.benutzer.application.EmailAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterBereitsZugeordnet
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterUnbekannt
 import de.arbeitszeiterfassung.backend.benutzer.domain.BenutzerkennungBereitsVergeben
@@ -14,13 +16,20 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class BenutzerFehlerResponse(val code: String, val message: String, val status: Int)
 
 @RestControllerAdvice(assignableTypes = [BenutzerController::class])
 class BenutzerFehlerHandler {
-    @ExceptionHandler(MethodArgumentNotValidException::class, HttpMessageNotReadableException::class)
+    @ExceptionHandler(MethodArgumentNotValidException::class, HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun ungueltigeAnfrage() = antwort(HttpStatus.BAD_REQUEST, "EINGABE_UNGUELTIG", "Bitte prüfe die übermittelten Benutzerdaten.")
+
+    @ExceptionHandler(BenutzerNichtGefunden::class)
+    fun benutzerFehlt(e: BenutzerNichtGefunden) = antwort(HttpStatus.NOT_FOUND, "BENUTZER_NICHT_GEFUNDEN", e.message!!)
+
+    @ExceptionHandler(EmailAbgleichErforderlich::class)
+    fun emailAbgleichen(e: EmailAbgleichErforderlich) = antwort(HttpStatus.INTERNAL_SERVER_ERROR, "ABGLEICH_ERFORDERLICH", e.message!!)
 
     @ExceptionHandler(MitarbeiterUnbekannt::class)
     fun unbekannt(e: MitarbeiterUnbekannt) = antwort(HttpStatus.BAD_REQUEST, "MITARBEITER_UNBEKANNT", e.message!!)
@@ -33,7 +42,7 @@ class BenutzerFehlerHandler {
         is BenutzerkennungBereitsVergeben -> antwort(HttpStatus.CONFLICT, "KENNUNG_VERGEBEN", e.message!!)
         is EmailBereitsVergeben -> antwort(HttpStatus.CONFLICT, "EMAIL_VERGEBEN", e.message!!)
         is Identitaetskonflikt -> antwort(HttpStatus.CONFLICT, "IDENTITAETSKONFLIKT", e.message!!)
-        else -> antwort(HttpStatus.BAD_GATEWAY, "IDENTITAETSANBIETER_FEHLER", "Keycloak hat die Anlage nicht bestätigt.")
+        else -> antwort(HttpStatus.BAD_GATEWAY, "IDENTITAETSANBIETER_FEHLER", "Keycloak hat den Vorgang nicht bestätigt.")
     }
 
     @ExceptionHandler(AnlageAbgleichErforderlich::class)

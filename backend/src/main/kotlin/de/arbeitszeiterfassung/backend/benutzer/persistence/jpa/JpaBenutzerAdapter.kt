@@ -19,6 +19,10 @@ class JpaBenutzerAdapter(
         benutzerJpaRepository.existsByMitarbeiterId(mitarbeiterId)
 
     @Transactional
+    override fun aktualisiereEmail(benutzerId: UUID, email: String): Boolean =
+        benutzerJpaRepository.aktualisiereEmail(benutzerId, email) == 1
+
+    @Transactional
     override fun speichere(benutzer: Benutzer): Benutzer {
         val rollenIds = benutzer.rollen.map { it.id }.toSet()
         val rollen = rolleJpaRepository.findAllById(rollenIds)

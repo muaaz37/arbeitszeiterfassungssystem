@@ -9,6 +9,8 @@ interface BenutzerRepository {
     fun existiertKennung(kennung: String): Boolean
     fun existiertMitarbeiterzuordnung(mitarbeiterId: UUID): Boolean
 
+    fun aktualisiereEmail(benutzerId: UUID, email: String): Boolean
+
     fun findeAlle(): List<Benutzer>
 
     fun findeNachId(benutzerId: UUID): Benutzer?

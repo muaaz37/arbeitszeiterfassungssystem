@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -19,6 +21,8 @@ data class BenutzerAnlageRequest(
     @field:NotBlank @field:Email @field:Size(max = 255) val email: String,
     val mitarbeiterId: UUID
 )
+
+data class EmailAenderungRequest(@field:NotBlank @field:Email @field:Size(max = 255) val email: String)
 
 data class BenutzerAnlageResponse(val id: UUID)
 
@@ -34,6 +38,12 @@ data class BenutzerListenEintrag(
 @RestController
 @RequestMapping("/api/v1/benutzer")
 class BenutzerController(private val benutzerService: BenutzerService) {
+    @PatchMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun aendereEmail(@PathVariable id: UUID, @Valid @RequestBody anfrage: EmailAenderungRequest) {
+        benutzerService.aendereEmail(id, anfrage.email)
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun anlegen(@Valid @RequestBody anfrage: BenutzerAnlageRequest): BenutzerAnlageResponse =
