@@ -54,3 +54,19 @@ Die Datenbank erzwingt eindeutige Kennungen und Mitarbeiterzuordnungen auch bei 
 Bei einem Timeout während der Identitätsanlage kann Keycloak den Benutzer bereits angelegt haben. Der Service wiederholt den Aufruf nicht. Vor einem neuen Versuch die angefragte Kennung in Keycloak prüfen und eine vorhandene Keycloak-ID mit PostgreSQL abgleichen.
 
 Im lokalen Integrationstest mit isoliertem Keycloak 26.8.2 und PostgreSQL 16 lieferte die Anlage `201`. Die gespeicherte Keycloak-ID stimmte mit der neu angelegten Identität überein. Die Benutzerliste enthielt das aktive Konto mit der angeforderten Mitarbeiter-ID und ausschließlich der Rolle `MITARBEITER`. Der wiederholte POST lieferte `409 KENNUNG_VERGEBEN`.
+
+## E-Mail-Adresse ändern
+
+Ein aktiver Administrator sendet `PATCH /api/v1/benutzer/{id}` mit der internen Benutzer-ID und zum Beispiel `{"email":"neu@example.test"}`. Auch die Adresse eines deaktivierten Zielkontos lässt sich bearbeiten. Eine erfolgreiche Antwort ist `204 No Content`. Die neue Adresse ist danach in der Benutzerliste und in Keycloak sichtbar. Die IDs, Benutzerkennung, Rollen und der Kontostatus bleiben erhalten.
+
+| Fall | HTTP | Code |
+| --- | --- | --- |
+| Ungültige ID oder E-Mail, fehlender oder ungültiger Body | 400 | `EINGABE_UNGUELTIG` |
+| Unbekannte interne Benutzer-ID | 404 | `BENUTZER_NICHT_GEFUNDEN` |
+| Die E-Mail ist laut Keycloak bereits vergeben | 409 | `EMAIL_VERGEBEN` |
+| Keycloak bestätigt die Änderung nicht | 502 | `IDENTITAETSANBIETER_FEHLER` |
+| Nach der Bestätigung aus Keycloak schlägt der PostgreSQL-Commit fehl | 500 | `ABGLEICH_ERFORDERLICH` |
+
+PostgreSQL sperrt die betroffene Kontozeile während der Änderung. Nach einer Ablehnung durch Keycloak wird die lokale Transaktion zurückgerollt. Bei einem Timeout kann die Adresse in Keycloak bereits geändert sein. Bei einem fehlgeschlagenen Commit kann der Datenbankstand unklar sein. In beiden Fällen anhand der protokollierten internen ID und Keycloak-ID zuerst die aktuellen Adressen in beiden Systemen vergleichen. Nach Klärung der gewünschten Adresse diese bei Bedarf per PATCH erneut setzen und beide Systeme prüfen.
+
+Der lokale Integrationstest mit Keycloak und PostgreSQL bestätigte die neue E-Mail-Adresse in beiden Systemen nach `204`. Ein gezielt ausgelöster Fehler beim PostgreSQL-Commit lieferte `500 ABGLEICH_ERFORDERLICH`. Nach Prüfung der abweichenden Adressen führte ein erneuter PATCH beide Systeme auf die gewünschte Adresse zusammen.
