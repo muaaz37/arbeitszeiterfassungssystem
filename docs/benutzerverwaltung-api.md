@@ -19,7 +19,7 @@ Die Benutzeranlage verwendet vor der Integration von Modul B ausschließlich ver
 | 404 | Beim Bearbeiten oder Ändern des Status existiert die angegebene Benutzer-ID nicht. |
 | 409 | Die Benutzerkennung oder Mitarbeiterzuordnung ist bereits vergeben, oder die beantragte Deaktivierung betrifft ein Administratorkonto. Die Sperre für Administratorkonten gilt bis zur Umsetzung von US-03. |
 
-Fachliche Fehler enthalten `code` (maschinenlesbare Kennung), `message` (Meldung für die Oberfläche) und `status` (numerischer HTTP-Status). Vor der Frontend-Anbindung sind die konkreten Fehlercodes sowie die Feldnamen `rollen` und `id` in der Anlageantwort mit dem Frontend abzustimmen.
+Bei HTTP 401 lautet der Code `ANMELDUNG_ERFORDERLICH`, bei HTTP 403 `ZUGRIFF_VERWEIGERT`. Fehlerantworten enthalten `code` (maschinenlesbare Kennung), `message` (Meldung für die Oberfläche) und `status` (numerischer HTTP-Status). Vor der Frontend-Anbindung sind die konkreten Fehlercodes sowie die Feldnamen `rollen` und `id` in der Anlageantwort mit dem Frontend abzustimmen.
 
 ## Benutzeranlage lokal prüfen
 
@@ -82,3 +82,8 @@ Gleichzeitige Statuswechsel desselben Kontos werden über die PostgreSQL-Kontoze
 Für den Abgleich den lokalen Status und den Keycloak-Status anhand der protokollierten IDs vergleichen. Danach den fachlich gewünschten Status per PATCH erneut setzen. Auch bei bereits passendem lokalem Status synchronisiert der Endpunkt Keycloak erneut. Eine fehlgeschlagene Deaktivierung wird mit `aktiv: false` nachgeholt.
 
 Im lokalen Test mit Keycloak und PostgreSQL lieferte die Deaktivierung eines Mitarbeiters `204`. Sein vorhandenes JWT erhielt danach `403`, eine neue Anmeldung wurde abgewiesen. Die Reaktivierung lieferte `204`, danach funktionierten sowohl der API-Zugriff als auch eine neue Anmeldung. Der Deaktivierungsversuch beim Administrator lieferte `409`.
+
+
+## Spätere Audit-Anbindung
+
+Modul G übernimmt die dauerhafte Audit-Protokollierung in Ticket #25. Vorgesehen sind die erfolgreiche Anlage, die E-Mail-Änderung und die Änderung des Kontostatus. Der BenutzerService ist der gemeinsame Integrationspunkt für diese Operationen. Eine Erfolgsmeldung für das Audit setzt sowohl die Bestätigung durch Keycloak als auch den erfolgreichen PostgreSQL-Commit voraus. Technische Abgleichfehler sind im Abschnitt zur jeweiligen Operation beschrieben. Die Anbindung an die Audit-Schreibschnittstelle ist offen.
