@@ -12,6 +12,10 @@ interface SpringDataBenutzerJpaRepository : JpaRepository<BenutzerJpaEntity, UUI
     fun existsByMitarbeiterId(mitarbeiterId: UUID): Boolean
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update BenutzerJpaEntity b set b.aktiv = :aktiv where b.id = :id")
+    fun aktualisiereStatus(id: UUID, aktiv: Boolean): Int
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update BenutzerJpaEntity b set b.email = :email where b.id = :id")
     fun aktualisiereEmail(id: UUID, email: String): Int
 

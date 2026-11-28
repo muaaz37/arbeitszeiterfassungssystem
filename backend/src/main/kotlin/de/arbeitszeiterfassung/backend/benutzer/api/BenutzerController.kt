@@ -1,5 +1,6 @@
 package de.arbeitszeiterfassung.backend.benutzer.api
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 data class BenutzerAnlageRequest(
@@ -21,6 +23,13 @@ data class BenutzerAnlageRequest(
     @field:NotBlank @field:Email @field:Size(max = 255) val email: String,
     val mitarbeiterId: UUID
 )
+
+class StatusAenderungRequest(@JsonProperty("aktiv") wert: JsonNode) {
+    init {
+        require(wert.isBoolean) { "aktiv muss ein JSON-Boolean sein" }
+    }
+    val aktiv: Boolean = wert.booleanValue()
+}
 
 data class EmailAenderungRequest(@field:NotBlank @field:Email @field:Size(max = 255) val email: String)
 
@@ -38,6 +47,12 @@ data class BenutzerListenEintrag(
 @RestController
 @RequestMapping("/api/v1/benutzer")
 class BenutzerController(private val benutzerService: BenutzerService) {
+    @PatchMapping("/{id}/status")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun aendereStatus(@PathVariable id: UUID, @RequestBody anfrage: StatusAenderungRequest) {
+        benutzerService.aendereStatus(id, anfrage.aktiv)
+    }
+
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun aendereEmail(@PathVariable id: UUID, @Valid @RequestBody anfrage: EmailAenderungRequest) {

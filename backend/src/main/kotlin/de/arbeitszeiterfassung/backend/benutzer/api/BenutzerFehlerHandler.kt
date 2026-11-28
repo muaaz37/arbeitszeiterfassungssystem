@@ -1,5 +1,7 @@
 package de.arbeitszeiterfassung.backend.benutzer.api
 
+import de.arbeitszeiterfassung.backend.benutzer.application.AdminDeaktivierungGesperrt
+import de.arbeitszeiterfassung.backend.benutzer.application.StatusAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.AnlageAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerNichtGefunden
 import de.arbeitszeiterfassung.backend.benutzer.application.EmailAbgleichErforderlich
@@ -24,6 +26,12 @@ data class BenutzerFehlerResponse(val code: String, val message: String, val sta
 class BenutzerFehlerHandler {
     @ExceptionHandler(MethodArgumentNotValidException::class, HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class)
     fun ungueltigeAnfrage() = antwort(HttpStatus.BAD_REQUEST, "EINGABE_UNGUELTIG", "Bitte prüfe die übermittelten Benutzerdaten.")
+
+    @ExceptionHandler(AdminDeaktivierungGesperrt::class)
+    fun adminDeaktivierung(e: AdminDeaktivierungGesperrt) = antwort(HttpStatus.CONFLICT, "ADMIN_DEAKTIVIERUNG_GESPERRT", e.message!!)
+
+    @ExceptionHandler(StatusAbgleichErforderlich::class)
+    fun statusAbgleichen(e: StatusAbgleichErforderlich) = antwort(HttpStatus.INTERNAL_SERVER_ERROR, "ABGLEICH_ERFORDERLICH", e.message!!)
 
     @ExceptionHandler(BenutzerNichtGefunden::class)
     fun benutzerFehlt(e: BenutzerNichtGefunden) = antwort(HttpStatus.NOT_FOUND, "BENUTZER_NICHT_GEFUNDEN", e.message!!)

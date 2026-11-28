@@ -20,6 +20,8 @@ import java.util.UUID
 @ConfigurationProperties("benutzer.entwicklung")
 data class Entwicklungsmitarbeiter(val mitarbeiterIds: Set<UUID> = emptySet())
 
+class AdminDeaktivierungGesperrt : RuntimeException("Administratorkonten können derzeit nicht deaktiviert werden.")
+class StatusAbgleichErforderlich : RuntimeException("Der Kontostatus muss mit Keycloak abgeglichen werden.")
 class BenutzerNichtGefunden : RuntimeException("Das Anwendungskonto wurde nicht gefunden.")
 class EmailAbgleichErforderlich : RuntimeException("Die E-Mail-Adresse muss mit Keycloak abgeglichen werden.")
 
@@ -39,6 +41,37 @@ class BenutzerService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun listeBenutzer(): List<Benutzer> = benutzerRepository.findeAlle()
+
+    fun aendereStatus(id: UUID, aktiv: Boolean) {
+        var aufgerufeneIdentitaet: String? = null
+        val deaktivierungsfehler = try {
+            transaktion.execute {
+                // Das UPDATE serialisiert Statusänderungen desselben Kontos bis zum Commit.
+                if (!benutzerRepository.aktualisiereStatus(id, aktiv)) throw BenutzerNichtGefunden()
+                val konto = checkNotNull(benutzerRepository.findeNachId(id))
+                if (!aktiv && konto.rollen.any { it.bezeichnung == "ADMINISTRATION" }) {
+                    throw AdminDeaktivierungGesperrt()
+                }
+
+                aufgerufeneIdentitaet = konto.keycloakId
+                try {
+                    if (aktiv) identitaeten.aktiviereIdentitaet(konto.keycloakId)
+                    else identitaeten.deaktiviereIdentitaet(konto.keycloakId)
+                    null
+                } catch (fehler: IdentityProviderFehler) {
+                    log.warn("Kontostatus nicht bestätigt: benutzerId={}, keycloakId={}, aktiv={}", id, konto.keycloakId, aktiv)
+                    if (aktiv) throw fehler
+                    // Bei Deaktivierung zuerst die lokale Sperre committen, dann den Fehler melden.
+                    fehler
+                }
+            }
+        } catch (fehler: RuntimeException) {
+            if (aufgerufeneIdentitaet == null || fehler is IdentityProviderFehler) throw fehler
+            log.error("Kontostatus nach Transaktionsfehler abgleichen: benutzerId={}, keycloakId={}", id, aufgerufeneIdentitaet)
+            throw StatusAbgleichErforderlich()
+        }
+        if (deaktivierungsfehler != null) throw deaktivierungsfehler
+    }
 
     fun aendereEmail(id: UUID, email: String) {
         var bestaetigteIdentitaet: String? = null
