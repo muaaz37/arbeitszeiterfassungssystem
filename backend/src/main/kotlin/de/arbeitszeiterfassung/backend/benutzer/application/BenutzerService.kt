@@ -9,6 +9,9 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetNichtGefunden
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProviderFehler
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
+import de.arbeitszeiterfassung.backend.audit.domain.AuditAktion
+import de.arbeitszeiterfassung.backend.audit.domain.AuditEreignis
+import de.arbeitszeiterfassung.backend.audit.domain.AuditSchreibschnittstelle
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -35,6 +38,8 @@ class BenutzerService(
     private val benutzerRepository: BenutzerRepository,
     private val rollenRepository: RollenRepository,
     private val identitaeten: IdentityProvider,
+    private val audit: AuditSchreibschnittstelle,
+    private val handelnderBenutzer: HandelnderBenutzer,
     private val transaktion: TransactionTemplate,
     private val entwicklungsmitarbeiter: Entwicklungsmitarbeiter
 ) {
@@ -97,6 +102,7 @@ class BenutzerService(
     }
 
     fun legeAn(kennung: String, email: String, mitarbeiterId: UUID): UUID {
+        val akteur = handelnderBenutzer.id()
         pruefeZuordnung(kennung, mitarbeiterId)
         if (mitarbeiterId !in entwicklungsmitarbeiter.mitarbeiterIds) throw MitarbeiterUnbekannt()
 
@@ -105,9 +111,14 @@ class BenutzerService(
         val keycloakId = identitaeten.legeIdentitaetAn(kennung, email)
         val konto = Benutzer(id, kennung, email, aktiv = true, keycloakId, mitarbeiterId, setOf(rolle))
 
-        // Der Repository-Aufruf umfasst auch den Commit der lokalen Transaktion.
         try {
-            benutzerRepository.speichere(konto)
+            transaktion.executeWithoutResult {
+                benutzerRepository.speichere(konto)
+                audit.protokolliere(AuditEreignis(akteur, AuditAktion.BENUTZER_ANGELEGT,
+                    "BENUTZER", id.toString(), neuwerte = mapOf(
+                        "kennung" to kennung, "email" to email, "aktiv" to "true",
+                        "mitarbeiterId" to mitarbeiterId.toString(), "rollen" to "MITARBEITER")))
+            }
         } catch (fehler: DataIntegrityViolationException) {
             try {
                 identitaeten.loescheIdentitaet(keycloakId)

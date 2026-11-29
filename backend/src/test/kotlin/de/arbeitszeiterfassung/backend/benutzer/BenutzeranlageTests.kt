@@ -3,6 +3,7 @@ package de.arbeitszeiterfassung.backend.benutzer
 import de.arbeitszeiterfassung.backend.PostgreSqlTestConfiguration
 import de.arbeitszeiterfassung.backend.benutzer.domain.*
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.*
 import org.springframework.beans.factory.annotation.Autowired
@@ -31,7 +32,8 @@ private const val DRITTER = "00000000-0000-4000-8000-000000000019"
 class BenutzeranlageTests @Autowired constructor(
     private val mvc: MockMvc,
     private val konten: BenutzerRepository,
-    private val rollen: RollenRepository
+    private val rollen: RollenRepository,
+    private val sql: JdbcTemplate
 ) {
     @MockitoBean
     lateinit var identitaeten: IdentityProvider
@@ -57,7 +59,7 @@ class BenutzeranlageTests @Autowired constructor(
         val email = "$name@example.test"
         val subject = UUID.randomUUID().toString()
         `when`(identitaeten.legeIdentitaetAn(name, email)).thenReturn(subject)
-        val result = post(admin, anfrage(name, ERSTER)).andExpect { status { isCreated() } }.andReturn()
+        val result = post(admin, anfrage(name, ERSTER).dropLast(1) + """, "benutzerId":"00000000-0000-4000-8000-000000000099"}""").andExpect { status { isCreated() } }.andReturn()
         val id = JsonMapper.builder().build().readTree(result.response.contentAsByteArray)["id"].asString()
         val konto = requireNotNull(konten.findeNachId(UUID.fromString(id)))
         assertEquals(subject, konto.keycloakId)
@@ -65,6 +67,8 @@ class BenutzeranlageTests @Autowired constructor(
         assertEquals(name, konto.kennung)
         assertEquals(email, konto.email)
         assertTrue(konto.aktiv)
+        assertEquals(admin.id, sql.queryForObject("select benutzer_id from protokolleintrag where objekt_id=?", UUID::class.java, id))
+        assertEquals("BENUTZER_ANGELEGT", sql.queryForObject("select aktion from protokolleintrag where objekt_id=?", String::class.java, id))
         assertEquals(setOf("MITARBEITER"), konto.rollen.map { it.bezeichnung }.toSet())
 
         post(admin, anfrage(name, ZWEITER)).andExpect {
