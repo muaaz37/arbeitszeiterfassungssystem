@@ -7,6 +7,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetsanbieterNichtE
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.verify
@@ -30,7 +31,8 @@ import kotlin.test.assertEquals
 class BenutzerstatusTests @Autowired constructor(
     private val mvc: MockMvc,
     private val konten: BenutzerRepository,
-    private val rollen: RollenRepository
+    private val rollen: RollenRepository,
+    private val sql: JdbcTemplate
 ) {
     @MockitoBean
     lateinit var identitaeten: IdentityProvider
@@ -89,6 +91,8 @@ class BenutzerstatusTests @Autowired constructor(
             mvc.get("/api/v1/me/permissions") { with(jwt().jwt { it.subject(ziel.keycloakId) }) }
                 .andExpect { status { isForbidden() } }
         }
+        assertEquals(listOf("KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN"),
+            sql.queryForList("select aktion from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
     }
 
     @Test

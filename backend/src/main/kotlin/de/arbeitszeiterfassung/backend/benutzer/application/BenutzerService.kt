@@ -48,6 +48,7 @@ class BenutzerService(
     fun listeBenutzer(): List<Benutzer> = benutzerRepository.findeAlle()
 
     fun aendereStatus(id: UUID, aktiv: Boolean) {
+        val akteur = handelnderBenutzer.id()
         var aufgerufeneIdentitaet: String? = null
         val deaktivierungsfehler = try {
             transaktion.execute {
@@ -58,7 +59,7 @@ class BenutzerService(
 
                 check(benutzerRepository.aktualisiereStatus(id, aktiv))
                 aufgerufeneIdentitaet = konto.keycloakId
-                try {
+                val fehler = try {
                     if (aktiv) identitaeten.aktiviereIdentitaet(konto.keycloakId)
                     else identitaeten.deaktiviereIdentitaet(konto.keycloakId)
                     null
@@ -68,6 +69,16 @@ class BenutzerService(
                     // Bei Deaktivierung zuerst die lokale Sperre committen, dann den Fehler melden.
                     fehler
                 }
+                val aktion = when {
+                    fehler != null -> AuditAktion.KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN
+                    aktiv -> AuditAktion.BENUTZER_AKTIVIERT
+                    else -> AuditAktion.BENUTZER_DEAKTIVIERT
+                }
+                val neuwerte = if (fehler == null) mapOf("aktiv" to aktiv.toString())
+                    else mapOf("aktiv" to "false", "gewünschterStatus" to "false")
+                audit.protokolliere(AuditEreignis(akteur, aktion, "BENUTZER", id.toString(),
+                    mapOf("aktiv" to konto.aktiv.toString()), neuwerte))
+                fehler
             }
         } catch (fehler: RuntimeException) {
             if (aufgerufeneIdentitaet == null || fehler is IdentityProviderFehler) throw fehler
