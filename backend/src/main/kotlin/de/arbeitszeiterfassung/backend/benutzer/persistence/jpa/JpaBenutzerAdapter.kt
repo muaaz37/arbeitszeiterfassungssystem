@@ -19,6 +19,10 @@ class JpaBenutzerAdapter(
         benutzerJpaRepository.existsByMitarbeiterId(mitarbeiterId)
 
     @Transactional
+    override fun findeNachIdGesperrt(benutzerId: UUID): Benutzer? =
+        benutzerJpaRepository.findeGesperrt(benutzerId)?.toDomain()
+
+    @Transactional
     override fun aktualisiereStatus(benutzerId: UUID, aktiv: Boolean): Boolean =
         benutzerJpaRepository.aktualisiereStatus(benutzerId, aktiv) == 1
 

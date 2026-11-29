@@ -84,6 +84,6 @@ Für den Abgleich den lokalen Status und den Keycloak-Status anhand der protokol
 Im lokalen Test mit Keycloak und PostgreSQL lieferte die Deaktivierung eines Mitarbeiters `204`. Sein vorhandenes JWT erhielt danach `403`, eine neue Anmeldung wurde abgewiesen. Die Reaktivierung lieferte `204`, danach funktionierten sowohl der API-Zugriff als auch eine neue Anmeldung. Der Deaktivierungsversuch beim Administrator lieferte `409`.
 
 
-## Spätere Audit-Anbindung
+## Audit-Anbindung
 
-Modul G übernimmt die dauerhafte Audit-Protokollierung in Ticket #25. Vorgesehen sind die erfolgreiche Anlage, die E-Mail-Änderung und die Änderung des Kontostatus. Der BenutzerService ist der gemeinsame Integrationspunkt für diese Operationen. Eine Erfolgsmeldung für das Audit setzt sowohl die Bestätigung durch Keycloak als auch den erfolgreichen PostgreSQL-Commit voraus. Technische Abgleichfehler sind im Abschnitt zur jeweiligen Operation beschrieben. Die Anbindung an die Audit-Schreibschnittstelle ist offen.
+Benutzeranlage, E-Mail-Änderung und Statusänderung verwenden die Audit-Schreibschnittstelle von Modul G. Die lokale fachliche Änderung und ihr Audit-Eintrag werden in derselben PostgreSQL-Transaktion gespeichert. Ein Auditfehler verhindert den Commit. Für einen fehlgeschlagenen Deaktivierungsabgleich wird ein eigenes Fehlerereignis gespeichert. Der Vertrag, die Aktionscodes und die Behandlung systemübergreifender Teilfehler stehen in [audit-vertrag.md](audit-vertrag.md).

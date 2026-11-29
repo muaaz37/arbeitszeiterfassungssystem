@@ -4,9 +4,15 @@ import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.Lock
 import java.util.UUID
 
 interface SpringDataBenutzerJpaRepository : JpaRepository<BenutzerJpaEntity, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from BenutzerJpaEntity b where b.id = :id")
+    fun findeGesperrt(id: UUID): BenutzerJpaEntity?
 
     fun existsByKennung(kennung: String): Boolean
     fun existsByMitarbeiterId(mitarbeiterId: UUID): Boolean

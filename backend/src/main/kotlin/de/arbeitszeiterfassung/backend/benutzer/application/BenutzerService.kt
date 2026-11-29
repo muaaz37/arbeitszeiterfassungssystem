@@ -9,6 +9,9 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetNichtGefunden
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProviderFehler
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
+import de.arbeitszeiterfassung.backend.audit.domain.AuditAktion
+import de.arbeitszeiterfassung.backend.audit.domain.AuditEreignis
+import de.arbeitszeiterfassung.backend.audit.domain.AuditSchreibschnittstelle
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -35,6 +38,8 @@ class BenutzerService(
     private val benutzerRepository: BenutzerRepository,
     private val rollenRepository: RollenRepository,
     private val identitaeten: IdentityProvider,
+    private val audit: AuditSchreibschnittstelle,
+    private val handelnderBenutzer: HandelnderBenutzer,
     private val transaktion: TransactionTemplate,
     private val entwicklungsmitarbeiter: Entwicklungsmitarbeiter
 ) {
@@ -43,18 +48,18 @@ class BenutzerService(
     fun listeBenutzer(): List<Benutzer> = benutzerRepository.findeAlle()
 
     fun aendereStatus(id: UUID, aktiv: Boolean) {
+        val akteur = handelnderBenutzer.id()
         var aufgerufeneIdentitaet: String? = null
         val deaktivierungsfehler = try {
             transaktion.execute {
-                // Das UPDATE serialisiert Statusänderungen desselben Kontos bis zum Commit.
-                if (!benutzerRepository.aktualisiereStatus(id, aktiv)) throw BenutzerNichtGefunden()
-                val konto = checkNotNull(benutzerRepository.findeNachId(id))
+                val konto = benutzerRepository.findeNachIdGesperrt(id) ?: throw BenutzerNichtGefunden()
                 if (!aktiv && konto.rollen.any { it.bezeichnung == "ADMINISTRATION" }) {
                     throw AdminDeaktivierungGesperrt()
                 }
 
+                check(benutzerRepository.aktualisiereStatus(id, aktiv))
                 aufgerufeneIdentitaet = konto.keycloakId
-                try {
+                val fehler = try {
                     if (aktiv) identitaeten.aktiviereIdentitaet(konto.keycloakId)
                     else identitaeten.deaktiviereIdentitaet(konto.keycloakId)
                     null
@@ -64,6 +69,16 @@ class BenutzerService(
                     // Bei Deaktivierung zuerst die lokale Sperre committen, dann den Fehler melden.
                     fehler
                 }
+                val aktion = when {
+                    fehler != null -> AuditAktion.KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN
+                    aktiv -> AuditAktion.BENUTZER_AKTIVIERT
+                    else -> AuditAktion.BENUTZER_DEAKTIVIERT
+                }
+                val neuwerte = if (fehler == null) mapOf("aktiv" to aktiv.toString())
+                    else mapOf("aktiv" to "false", "gewünschterStatus" to "false")
+                audit.protokolliere(AuditEreignis(akteur, aktion, "BENUTZER", id.toString(),
+                    mapOf("aktiv" to konto.aktiv.toString()), neuwerte))
+                fehler
             }
         } catch (fehler: RuntimeException) {
             if (aufgerufeneIdentitaet == null || fehler is IdentityProviderFehler) throw fehler
@@ -74,12 +89,12 @@ class BenutzerService(
     }
 
     fun aendereEmail(id: UUID, email: String) {
+        val akteur = handelnderBenutzer.id()
         var bestaetigteIdentitaet: String? = null
         try {
             transaktion.executeWithoutResult {
-                // Das UPDATE sperrt die Kontozeile bis zum Abschluss des Keycloak-Aufrufs und des Commits.
-                if (!benutzerRepository.aktualisiereEmail(id, email)) throw BenutzerNichtGefunden()
-                val konto = checkNotNull(benutzerRepository.findeNachId(id))
+                val konto = benutzerRepository.findeNachIdGesperrt(id) ?: throw BenutzerNichtGefunden()
+                check(benutzerRepository.aktualisiereEmail(id, email))
                 try {
                     identitaeten.aendereEmail(konto.keycloakId, email)
                 } catch (fehler: IdentityProviderFehler) {
@@ -90,6 +105,8 @@ class BenutzerService(
                     throw fehler
                 }
                 bestaetigteIdentitaet = konto.keycloakId
+                audit.protokolliere(AuditEreignis(akteur, AuditAktion.BENUTZER_EMAIL_GEAENDERT,
+                    "BENUTZER", id.toString(), mapOf("email" to konto.email), mapOf("email" to email)))
             }
         } catch (fehler: RuntimeException) {
             if (bestaetigteIdentitaet == null) throw fehler
@@ -99,6 +116,7 @@ class BenutzerService(
     }
 
     fun legeAn(kennung: String, email: String, mitarbeiterId: UUID): UUID {
+        val akteur = handelnderBenutzer.id()
         pruefeZuordnung(kennung, mitarbeiterId)
         if (mitarbeiterId !in entwicklungsmitarbeiter.mitarbeiterIds) throw MitarbeiterUnbekannt()
 
@@ -107,9 +125,14 @@ class BenutzerService(
         val keycloakId = identitaeten.legeIdentitaetAn(kennung, email)
         val konto = Benutzer(id, kennung, email, aktiv = true, keycloakId, mitarbeiterId, setOf(rolle))
 
-        // Der Repository-Aufruf umfasst auch den Commit der lokalen Transaktion.
         try {
-            benutzerRepository.speichere(konto)
+            transaktion.executeWithoutResult {
+                benutzerRepository.speichere(konto)
+                audit.protokolliere(AuditEreignis(akteur, AuditAktion.BENUTZER_ANGELEGT,
+                    "BENUTZER", id.toString(), neuwerte = mapOf(
+                        "kennung" to kennung, "email" to email, "aktiv" to "true",
+                        "mitarbeiterId" to mitarbeiterId.toString(), "rollen" to "MITARBEITER")))
+            }
         } catch (fehler: DataIntegrityViolationException) {
             try {
                 identitaeten.loescheIdentitaet(keycloakId)
