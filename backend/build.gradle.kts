@@ -53,3 +53,5 @@ kotlin {
 tasks.withType<Test> {
 	useJUnitPlatform()
 }
+
+apply(from = "gradle/local.gradle.kts")
