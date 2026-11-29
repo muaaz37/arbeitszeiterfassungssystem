@@ -2,7 +2,7 @@
 
 Webanwendung zur Verwaltung von Personal- und Abteilungsdaten, Urlaubsanträgen, Arbeitszeiten, Abwesenheiten, Dienstplänen, Auswertungen und Benachrichtigungen.
 
-> **Projektstatus:** Angular-Grundgerüst mit Keycloak-Login, JWT-geschützte Spring-Boot-API sowie Benutzer- und Rollenpersistenz in PostgreSQL mit Flyway-Migrationen sind vorhanden. Die fachliche Kontostatus- und Berechtigungsprüfung sowie die administrative Benutzerverwaltung sind noch offen.
+> **Projektstatus:** Das Angular-Frontend unterstützt die Anmeldung über Keycloak. Die Spring-Boot-API prüft JWTs, Kontostatus und Berechtigungen. Benutzerkonten und Rollen werden in PostgreSQL gespeichert. Flyway verwaltet das Datenbankschema. Berechtigte Administratoren können in Angular Benutzerkonten anzeigen, anlegen, deaktivieren und reaktivieren sowie deren E-Mail-Adresse ändern.
 
 ## Vorgesehene Architektur
 
@@ -143,6 +143,12 @@ Führe Tests und Build im Verzeichnis `frontend/` aus:
 npm test -- --watch=false
 npm run build
 ```
+
+#### Benutzerverwaltung lokal prüfen
+
+Starte das Backend mit dem Spring-Profil `lokal` und dem konfigurierten Keycloak-Identity-Client. Melde dich als `test-app-admin` an und öffne im Dashboard die **Benutzerverwaltung**.
+
+Beim Anlegen eines Kontos stehen bis zur Integration von Modul B die vereinbarten Entwicklungsmitarbeiter zur Auswahl.
 
 ## Benutzer- und Rollenpersistenz
 

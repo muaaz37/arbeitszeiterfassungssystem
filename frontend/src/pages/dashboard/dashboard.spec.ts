@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthMeService } from '../../services/auth/auth-me-service';
 import { AuthService } from '../../services/auth/auth-service';
+import { PermissionsService } from '../../services/auth/permissions-service';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
@@ -15,6 +17,7 @@ describe('Dashboard', () => {
     TestBed.configureTestingModule({
       imports: [Dashboard],
       providers: [
+        provideRouter([]),
         {
           provide: AuthService,
           useValue: {
@@ -27,6 +30,12 @@ describe('Dashboard', () => {
           provide: AuthMeService,
           useValue: {
             getMe: () => of({ subject: 'test-id', username: 'test-user' }),
+          },
+        },
+        {
+          provide: PermissionsService,
+          useValue: {
+            kannBenutzerVerwalten: () => of(false),
           },
         },
       ],
@@ -50,7 +59,6 @@ describe('Dashboard', () => {
 
   it('blendet den Link zur Passwortänderung ohne Anmeldung aus', () => {
     const { host } = erstelleDashboard(false);
-
     expect(host.textContent).not.toContain('Passwort ändern');
   });
 

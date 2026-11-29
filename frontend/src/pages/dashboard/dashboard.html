@@ -1,26 +1,83 @@
-@if (problem(); as error) {
-  <p role="alert">{{ error.message }}</p>
+<div class="dashboard-layout">
+  <aside class="seitenleiste">
+    <div class="projektname">Arbeitszeiterfassung</div>
 
-  @if (error.showLogin) {
-    <button type="button" (click)="login()">Erneut anmelden</button>
-  }
-} @else if (username(); as name) {
-  <h1>Angemeldet als {{ name }}</h1>
-} @else {
-  <p role="status">Benutzeridentität wird geladen …</p>
-}
+    <nav class="navigation" aria-label="Hauptnavigation">
+      <span class="menuepunkt menuepunkt-aktiv" aria-current="page">
+        Dashboard
+      </span>
 
-@if (abmeldungLaeuft()) {
-  <p role="status">Du wirst abgemeldet …</p>
-} @else if (kannAbmelden()) {
-  <a [href]="getAccountUrl()" target="_blank" rel="noopener">
-    Passwort ändern
-  </a>
-  <button type="button" (click)="abmelden()">Abmelden</button>
-}
+      @if (!abmeldungLaeuft() && kannAbmelden() && kannBenutzerVerwalten()) {
+        <a class="menuepunkt" routerLink="/administration/benutzer">
+          Benutzerverwaltung
+        </a>
+      }
+    </nav>
 
-@if (abmeldungFehlgeschlagen()) {
-  <p role="alert">
-    Die Abmeldung konnte nicht gestartet werden. Bitte versuche es erneut.
-  </p>
-}
+    @if (abmeldungLaeuft()) {
+      <div class="sitzung">
+        <p class="status" role="status">Du wirst abgemeldet …</p>
+      </div>
+    } @else if (kannAbmelden()) {
+      <div class="sitzung">
+        <button class="menuepunkt" type="button" (click)="abmelden()">
+          Abmelden
+        </button>
+      </div>
+    }
+  </aside>
+
+  <main class="arbeitsbereich">
+    <header class="seitenkopf">
+      <h1>Dashboard</h1>
+    </header>
+
+    @if (abmeldungFehlgeschlagen()) {
+      <p class="fehlermeldung" role="alert">
+        Die Abmeldung konnte nicht gestartet werden. Bitte versuche es erneut.
+      </p>
+    }
+
+    @if (verwaltungszugriff() === 'verweigert') {
+      <p class="fehlermeldung" role="alert">
+        Zugriff auf die Benutzerverwaltung verweigert.
+      </p>
+    } @else if (verwaltungszugriff() === 'pruefung-fehlgeschlagen') {
+      <p class="fehlermeldung" role="alert">
+        Die Berechtigung für die Benutzerverwaltung konnte nicht geprüft werden.
+      </p>
+    }
+
+    <section class="kontokarte" aria-labelledby="konto-titel">
+      <h2 id="konto-titel">Mein Konto</h2>
+
+      @if (problem(); as error) {
+        <p class="fehlermeldung" role="alert">{{ error.message }}</p>
+
+        @if (error.showLogin) {
+          <button class="anmeldebutton" type="button" (click)="login()">
+            Erneut anmelden
+          </button>
+        }
+      } @else if (username(); as name) {
+        <dl class="kontodaten">
+          <dt>Angemeldet als</dt>
+          <dd>{{ name }}</dd>
+        </dl>
+      } @else {
+        <p class="status" role="status">Benutzeridentität wird geladen …</p>
+      }
+
+      @if (!abmeldungLaeuft() && kannAbmelden()) {
+        <a
+          class="kontoaktion"
+          [href]="getAccountUrl()"
+          target="_blank"
+          rel="noopener"
+        >
+          Passwort ändern
+        </a>
+      }
+    </section>
+  </main>
+</div>

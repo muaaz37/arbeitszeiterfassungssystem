@@ -1,0 +1,312 @@
+:host {
+  display: block;
+  color: #231b32;
+  font-family: system-ui, sans-serif;
+}
+
+.verwaltungs-layout {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  background: #fff;
+}
+
+/* Seitenleiste */
+
+.seitenleiste {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 1.5rem 1rem;
+  overflow-y: auto;
+  border-right: 1px solid #e7e0ee;
+  background: #fbf9fd;
+}
+
+.projektname {
+  padding: 0.65rem 0.75rem 1.4rem;
+  border-bottom: 1px solid #e7e0ee;
+  color: #382153;
+  font-size: 1.1rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.navigation {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1.5rem;
+}
+
+.menuepunkt {
+  display: block;
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+  color: #60576b;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.menuepunkt:hover {
+  background: #f0e9f8;
+  color: #382153;
+}
+
+.menuepunkt-aktiv {
+  background: #eee5fc;
+  color: #5a3694;
+  font-weight: 700;
+}
+
+/* Arbeitsbereich und Buttons */
+
+.arbeitsbereich {
+  box-sizing: border-box;
+  width: min(100%, 75rem);
+  min-width: 0;
+  padding: clamp(1.5rem, 5vw, 4rem);
+}
+
+.seitenkopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #e7e0ee;
+}
+
+.seitenkopf h1 {
+  margin: 0;
+  color: #382153;
+  font-size: clamp(1.65rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid #e7e0ee;
+  border-radius: 0.65rem;
+  background: #fff;
+  color: #5a3694;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: #f0e9f8;
+}
+
+.button-primaer {
+  border-color: #5a3694;
+  background: #5a3694;
+  color: #fff;
+}
+
+.button-primaer:hover:not(:disabled) {
+  background: #452576;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Formulare */
+
+.formular-karte,
+.tabellenrahmen {
+  border: 1px solid #e7e0ee;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem rgb(41 23 62 / 5%);
+}
+
+.formular-karte {
+  margin-bottom: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.formular-karte h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.formular-karte fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.formular-felder,
+.formular-feld {
+  display: grid;
+  gap: 1rem;
+}
+
+.formular-felder {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.formular-feld {
+  max-width: 32rem;
+  align-content: start;
+  gap: 0.4rem;
+}
+
+.formular-feld label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.formular-feld input,
+.formular-feld select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cfc3db;
+  border-radius: 0.65rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.formular-karte .aktionen {
+  margin-top: 1rem;
+}
+
+.hinweis,
+.feldfehler {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.hinweis {
+  color: #60576b;
+}
+
+.feldfehler {
+  color: #8e2828;
+}
+
+/* Tabelle und Meldungen */
+
+.tabellenrahmen {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+caption {
+  padding: 1rem;
+  color: #382153;
+  font-weight: 700;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid #e7e0ee;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+thead {
+  background: #fbf9fd;
+  color: #382153;
+}
+
+tbody tr:hover {
+  background: #fcfafd;
+}
+
+.kontostatus {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: #f0edf3;
+  color: #60576b;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.status-aktiv {
+  background: #e8f5ed;
+  color: #23613d;
+}
+
+.tabellenaktionen {
+  min-width: 10rem;
+}
+
+.meldung {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.65rem;
+  background: #f5f0fa;
+  color: #382153;
+  line-height: 1.5;
+}
+
+.meldung-erfolg {
+  background: #e8f5ed;
+  color: #23613d;
+}
+
+.meldung-fehler {
+  background: #fcecea;
+  color: #8e2828;
+}
+
+:where(a, button, input, select, .tabellenrahmen):focus-visible {
+  outline: 3px solid #5a3694;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .verwaltungs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seitenleiste {
+    position: static;
+    height: auto;
+    padding: 1rem;
+    border-right: 0;
+    border-bottom: 1px solid #e7e0ee;
+  }
+
+  .projektname {
+    padding-bottom: 0.85rem;
+  }
+
+  .navigation {
+    margin-top: 0.75rem;
+  }
+}

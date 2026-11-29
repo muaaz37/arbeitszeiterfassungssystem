@@ -1,0 +1,198 @@
+<div class="verwaltungs-layout">
+  <aside class="seitenleiste">
+    <div class="projektname">Arbeitszeiterfassung</div>
+
+    <nav class="navigation" aria-label="Hauptnavigation">
+      <a class="menuepunkt" routerLink="/dashboard">Dashboard</a>
+      <span class="menuepunkt menuepunkt-aktiv" aria-current="page">
+        Benutzerverwaltung
+      </span>
+    </nav>
+  </aside>
+
+  <main class="arbeitsbereich">
+    <header class="seitenkopf">
+      <h1>Benutzerverwaltung</h1>
+
+      @if (!laedt() && !ladefehler()) {
+        <button
+          class="button button-primaer"
+          type="button"
+          (click)="oeffneAnlage()"
+          [disabled]="speichert()"
+        >
+          Benutzer anlegen
+        </button>
+      }
+    </header>
+
+    @if (erfolg()) {
+      <p class="meldung meldung-erfolg" role="status">{{ erfolg() }}</p>
+    }
+
+    @if (schreibfehler()) {
+      <p class="meldung meldung-fehler" role="alert">{{ schreibfehler() }}</p>
+    }
+
+    @if (laedt()) {
+      <p class="meldung" role="status">Benutzer werden geladen …</p>
+    } @else if (ladefehler()) {
+      <p class="meldung meldung-fehler" role="alert">{{ ladefehler() }}</p>
+      <button class="button" type="button" (click)="ladeBenutzer()">Erneut laden</button>
+    } @else {
+      @if (anlageOffen()) {
+        <section class="formular-karte" aria-labelledby="anlage-titel">
+          <h2 id="anlage-titel">Benutzer anlegen</h2>
+
+          <form [formGroup]="anlageForm" (ngSubmit)="anlegen()">
+            <fieldset [disabled]="speichert()">
+              <div class="formular-felder">
+                <div class="formular-feld">
+                  <label for="kennung">Benutzerkennung</label>
+                  <input id="kennung" formControlName="kennung" required maxlength="255" />
+
+                  @if (anlageForm.controls.kennung.touched && anlageForm.controls.kennung.invalid) {
+                    <p class="feldfehler" role="alert">Gib eine Benutzerkennung ein.</p>
+                  }
+                </div>
+
+                <div class="formular-feld">
+                  <label for="anlage-email">E-Mail-Adresse</label>
+                  <input
+                    id="anlage-email"
+                    type="email"
+                    formControlName="email"
+                    required
+                    maxlength="255"
+                  />
+
+                  @if (anlageForm.controls.email.touched && anlageForm.controls.email.invalid) {
+                    <p class="feldfehler" role="alert">Gib eine gültige E-Mail-Adresse ein.</p>
+                  }
+                </div>
+
+                <div class="formular-feld">
+                  <label for="mitarbeiter">Mitarbeiterzuordnung</label>
+                  <select id="mitarbeiter" formControlName="mitarbeiterId" required>
+                    <option value="">Bitte auswählen</option>
+                    @for (mitarbeiter of freieMitarbeiter(); track mitarbeiter.id) {
+                      <option [value]="mitarbeiter.id">{{ mitarbeiter.name }}</option>
+                    }
+                  </select>
+
+                  @if (freieMitarbeiter().length === 0) {
+                    <p class="hinweis">Es sind keine freien Entwicklungsmitarbeiter verfügbar.</p>
+                  } @else if (anlageForm.controls.mitarbeiterId.touched && anlageForm.controls.mitarbeiterId.invalid) {
+                    <p class="feldfehler" role="alert">Wähle einen Mitarbeiter aus.</p>
+                  }
+                </div>
+              </div>
+
+              <div class="aktionen">
+                <button
+                  class="button button-primaer"
+                  type="submit"
+                  [disabled]="freieMitarbeiter().length === 0"
+                >
+                  Anlegen
+                </button>
+                <button class="button" type="button" (click)="schliesseFormulare()">
+                  Abbrechen
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+      }
+
+      @if (bearbeitung(); as konto) {
+        <section class="formular-karte" aria-labelledby="bearbeitung-titel">
+          <h2 id="bearbeitung-titel">E-Mail-Adresse für {{ konto.kennung }} bearbeiten</h2>
+
+          <form [formGroup]="emailForm" (ngSubmit)="emailSpeichern()">
+            <fieldset [disabled]="speichert()">
+              <div class="formular-feld">
+                <label for="bearbeitung-email">E-Mail-Adresse</label>
+                <input
+                  id="bearbeitung-email"
+                  type="email"
+                  formControlName="email"
+                  required
+                  maxlength="255"
+                />
+
+                @if (emailForm.controls.email.touched && emailForm.controls.email.invalid) {
+                  <p class="feldfehler" role="alert">Gib eine gültige E-Mail-Adresse ein.</p>
+                }
+              </div>
+
+              <div class="aktionen">
+                <button class="button button-primaer" type="submit">Speichern</button>
+                <button class="button" type="button" (click)="schliesseFormulare()">
+                  Abbrechen
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+      }
+
+      @if (speichert()) {
+        <p class="meldung" role="status">Änderung wird gespeichert …</p>
+      }
+
+      @if (benutzer().length === 0) {
+        <p class="meldung">Es sind keine Benutzerkonten vorhanden.</p>
+      } @else {
+        <div class="tabellenrahmen" role="region" aria-label="Benutzerkonten" tabindex="0">
+          <table>
+            <caption>Benutzerkonten</caption>
+            <thead>
+            <tr>
+              <th scope="col">Benutzerkennung</th>
+              <th scope="col">E-Mail-Adresse</th>
+              <th scope="col">Kontostatus</th>
+              <th scope="col">Rollen</th>
+              <th scope="col">Aktionen</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (konto of benutzer(); track konto.id) {
+                <tr>
+                  <th scope="row">{{ konto.kennung }}</th>
+                  <td>{{ konto.email }}</td>
+                  <td>
+                    <span class="kontostatus" [class.status-aktiv]="konto.aktiv">
+                      {{ konto.aktiv ? 'Aktiv' : 'Deaktiviert' }}
+                    </span>
+                  </td>
+                  <td>{{ konto.rollen.join(', ') || 'Keine Rollen' }}</td>
+                  <td>
+                    <div class="aktionen tabellenaktionen">
+                      <button
+                        class="button"
+                        type="button"
+                        (click)="oeffneBearbeitung(konto)"
+                        [disabled]="speichert()"
+                      >
+                        Bearbeiten
+                      </button>
+                      <button
+                        class="button"
+                        type="button"
+                        (click)="statusWechseln(konto)"
+                        [disabled]="speichert()"
+                      >
+                        {{ konto.aktiv ? 'Deaktivieren' : 'Aktivieren' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </main>
+</div>

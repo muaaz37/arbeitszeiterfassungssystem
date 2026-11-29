@@ -1,0 +1,209 @@
+:host {
+  display: block;
+  color: #231b32;
+  font-family: system-ui, sans-serif;
+}
+
+.dashboard-layout {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  background: #fff;
+}
+
+/* Seitenleiste */
+
+.seitenleiste {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem;
+  overflow-y: auto;
+  border-right: 1px solid #e7e0ee;
+  background: #fbf9fd;
+}
+
+.projektname {
+  padding: 0.65rem 0.75rem 1.4rem;
+  border-bottom: 1px solid #e7e0ee;
+  color: #382153;
+  font-size: 1.1rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.navigation {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.menuepunkt {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #60576b;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+}
+
+a.menuepunkt,
+button.menuepunkt {
+  cursor: pointer;
+}
+
+a.menuepunkt:hover,
+button.menuepunkt:hover {
+  background: #f0e9f8;
+  color: #382153;
+}
+
+.menuepunkt-aktiv {
+  background: #eee5fc;
+  color: #5a3694;
+  font-weight: 700;
+}
+
+.sitzung {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid #e7e0ee;
+}
+
+/* Arbeitsbereich */
+
+.arbeitsbereich {
+  box-sizing: border-box;
+  width: min(100%, 75rem);
+  padding: clamp(1.5rem, 5vw, 4rem);
+}
+
+.seitenkopf {
+  margin-bottom: 1.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #e7e0ee;
+}
+
+.seitenkopf h1 {
+  margin: 0;
+  color: #382153;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.kontokarte {
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #e7e0ee;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem rgb(41 23 62 / 5%);
+}
+
+.kontokarte h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.2rem;
+}
+
+.kontodaten {
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid #e7e0ee;
+}
+
+.kontodaten dt,
+.status {
+  margin: 0;
+  color: #60576b;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.kontodaten dd {
+  margin: 0.35rem 0 0;
+  color: #382153;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.kontoaktion {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 0 0.9rem;
+  border: 1px solid #e7e0ee;
+  border-radius: 0.65rem;
+  color: #5a3694;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.kontoaktion:hover {
+  background: #f0e9f8;
+}
+
+.fehlermeldung {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.65rem;
+  background: #fcecea;
+  color: #8e2828;
+  line-height: 1.5;
+}
+
+.anmeldebutton {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: #5a3694;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.anmeldebutton:hover {
+  background: #452576;
+}
+
+.menuepunkt:focus-visible,
+.kontoaktion:focus-visible,
+.anmeldebutton:focus-visible {
+  outline: 3px solid #5a3694;
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .dashboard-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seitenleiste {
+    position: static;
+    height: auto;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-right: 0;
+    border-bottom: 1px solid #e7e0ee;
+  }
+
+  .projektname {
+    padding-bottom: 0.85rem;
+  }
+
+  .sitzung {
+    padding-top: 0.75rem;
+  }
+}

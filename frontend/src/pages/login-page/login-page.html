@@ -1,6 +1,40 @@
-<h1>Arbeitszeiterfassung</h1>
-<button type="button" (click)="anmelden()">Anmelden</button>
+<main class="login-seite">
+  <div class="login-layout">
+    <header class="projektbereich">
+      <div class="projekttext">
+        <h1>Arbeitszeiterfassung</h1>
+        <p>Das Portal für Personal, Arbeitszeit und Urlaubsverwaltung.</p>
+      </div>
 
-@if (loginFehlgeschlagen()) {
-  <p role="alert">Die Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.</p>
-}
+      <dl class="projektbereiche">
+        <div>
+          <dt>Arbeitszeiten</dt>
+          <dd>Arbeitsbeginn, Arbeitsende und Pausen erfassen.</dd>
+        </div>
+
+        <div>
+          <dt>Urlaub</dt>
+          <dd>Urlaub beantragen und den Status der Anträge einsehen.</dd>
+        </div>
+
+        <div>
+          <dt>Abwesenheiten</dt>
+          <dd>Abwesenheiten und ihre Zeiträume im Überblick behalten.</dd>
+        </div>
+      </dl>
+    </header>
+
+    <section class="anmeldebereich" aria-labelledby="anmelde-titel">
+      <h2 id="anmelde-titel">Anmeldung</h2>
+      <p>Melde dich mit deinem Benutzerkonto an, um dein Dashboard zu öffnen.</p>
+
+      <button type="button" (click)="anmelden()">Anmelden</button>
+
+      @if (loginFehlgeschlagen()) {
+        <p class="anmeldefehler" role="alert">
+          Die Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.
+        </p>
+      }
+    </section>
+  </div>
+</main>
