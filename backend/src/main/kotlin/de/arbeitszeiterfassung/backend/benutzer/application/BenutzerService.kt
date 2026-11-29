@@ -78,6 +78,7 @@ class BenutzerService(
     }
 
     fun aendereEmail(id: UUID, email: String) {
+        val akteur = handelnderBenutzer.id()
         var bestaetigteIdentitaet: String? = null
         try {
             transaktion.executeWithoutResult {
@@ -93,6 +94,8 @@ class BenutzerService(
                     throw fehler
                 }
                 bestaetigteIdentitaet = konto.keycloakId
+                audit.protokolliere(AuditEreignis(akteur, AuditAktion.BENUTZER_EMAIL_GEAENDERT,
+                    "BENUTZER", id.toString(), mapOf("email" to konto.email), mapOf("email" to email)))
             }
         } catch (fehler: RuntimeException) {
             if (bestaetigteIdentitaet == null) throw fehler

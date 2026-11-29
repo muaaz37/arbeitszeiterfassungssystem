@@ -8,6 +8,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetsanbieterNichtE
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.verify
@@ -31,7 +32,8 @@ import kotlin.test.assertEquals
 class BenutzerEmailTests @Autowired constructor(
     private val mvc: MockMvc,
     private val konten: BenutzerRepository,
-    private val rollen: RollenRepository
+    private val rollen: RollenRepository,
+    private val sql: JdbcTemplate
 ) {
     @MockitoBean
     lateinit var identitaeten: IdentityProvider
@@ -56,6 +58,8 @@ class BenutzerEmailTests @Autowired constructor(
             content { string("") }
         }
         assertEquals(ziel.copy(email = neu), konten.findeNachId(ziel.id))
+        assertEquals(ziel.email, sql.queryForObject("select altwerte->>'email' from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
+        assertEquals(neu, sql.queryForObject("select neuwerte->>'email' from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
         verify(identitaeten).aendereEmail(ziel.keycloakId, neu)
     }
 
@@ -98,6 +102,7 @@ class BenutzerEmailTests @Autowired constructor(
         assertEquals(ziel, konten.findeNachId(ziel.id))
         verify(identitaeten).aendereEmail(ziel.keycloakId, konflikt)
         verify(identitaeten).aendereEmail(ziel.keycloakId, timeout)
+        assertEquals(0L, sql.queryForObject("select count(*) from protokolleintrag where objekt_id=?", Long::class.java, ziel.id.toString()))
         verifyNoMoreInteractions(identitaeten)
     }
 }
