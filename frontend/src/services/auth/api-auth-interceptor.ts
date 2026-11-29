@@ -47,6 +47,17 @@ export const apiAuthInterceptor: HttpInterceptorFn = (request, next) => {
 };
 
 function isApiUnavailable(error: HttpErrorResponse): boolean {
+  const body: unknown = error.error;
+  if (
+    body !== null &&
+    typeof body === 'object' &&
+    'code' in body && typeof body.code === 'string' &&
+    'message' in body && typeof body.message === 'string' &&
+    'status' in body && body.status === error.status
+  ) {
+    return false;
+  }
+
   if ([0, 502, 503, 504].includes(error.status)) {
     return true;
   }

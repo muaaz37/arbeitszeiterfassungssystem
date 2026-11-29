@@ -135,6 +135,28 @@ describe('apiAuthInterceptor', () => {
     expect(keycloak.login).not.toHaveBeenCalled();
   });
 
+  it('erhält die konkrete Backend-Meldung bei einem Keycloak-Fehler', async () => {
+    const result = firstValueFrom(client.post('/api/v1/benutzer', {}));
+    const request = await vi.waitFor(() => http.expectOne('/api/v1/benutzer'));
+    const body = {
+      code: 'IDENTITAETSANBIETER_FEHLER',
+      message: 'Keycloak hat den Vorgang nicht bestätigt.',
+      status: 502,
+    };
+
+    request.flush(body, { status: 502, statusText: 'Bad Gateway' });
+
+    await expect(result).rejects.toMatchObject({ status: 502, error: body });
+  });
+
+  it('meldet einen Gateway-Ausfall ohne API-Fehlerantwort als Netzwerkfehler', async () => {
+    const result = firstValueFrom(client.get(apiUrl));
+    const request = await vi.waitFor(() => http.expectOne(apiUrl));
+    request.flush('Bad Gateway', { status: 502, statusText: 'Bad Gateway' });
+
+    await expect(result).rejects.toMatchObject({ kind: 'network' });
+  });
+
   it('meldet einen Netzwerkfehler', async () => {
     const result = firstValueFrom(client.get(apiUrl));
     const request = await vi.waitFor(() => http.expectOne(apiUrl));
