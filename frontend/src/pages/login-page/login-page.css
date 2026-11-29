@@ -1,0 +1,154 @@
+:host {
+  display: block;
+  font-family: system-ui, sans-serif;
+}
+
+.login-seite {
+  box-sizing: border-box;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: #fff;
+  color: #231b32;
+}
+
+.login-layout {
+  box-sizing: border-box;
+  display: grid;
+  width: min(100%, 66rem);
+  min-height: 24rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  border: 1px solid #e7e0ee;
+  border-radius: 1.5rem;
+  background: #fff;
+  box-shadow: 0 1rem 3rem rgb(41 23 62 / 8%);
+}
+
+/* Projektbeschreibung links */
+
+.projektbereich {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.75rem;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  border-right: 1px solid #e7e0ee;
+  border-radius: 1.5rem 0 0 1.5rem;
+  background:
+    radial-gradient(ellipse at top right, #eee5fc, transparent 70%),
+    #fbf9fd;
+}
+
+.projekttext {
+  container-type: inline-size;
+}
+
+.projekttext h1 {
+  margin: 0;
+  color: #382153;
+  font-size: clamp(1rem, 9cqi, 3.5rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.projekttext p {
+  margin: 0.9rem 0 0;
+  color: #60576b;
+  line-height: 1.6;
+}
+
+.projektbereiche {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e7e0ee;
+}
+
+.projektbereiche > div {
+  padding-left: 0.8rem;
+  border-left: 2px solid #cdb6eb;
+}
+
+.projektbereiche dt {
+  color: #5a3694;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.projektbereiche dd {
+  margin: 0.2rem 0 0;
+  color: #60576b;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Anmeldung rechts */
+
+.anmeldebereich {
+  align-self: center;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.anmeldebereich h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: -0.03em;
+}
+
+.anmeldebereich p {
+  margin: 0.85rem 0 0;
+  color: #60576b;
+  line-height: 1.6;
+}
+
+.anmeldebereich button {
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1.1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #5a3694;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anmeldebereich button:hover {
+  background: #452576;
+}
+
+.anmeldebereich button:focus-visible {
+  outline: 3px solid #5a3694;
+  outline-offset: 4px;
+}
+
+.anmeldebereich .anmeldefehler {
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+  background: #fcecea;
+  color: #8e2828;
+}
+
+/* Auf schmalen Bildschirmen stehen die Bereiche untereinander. */
+
+@media (max-width: 720px) {
+  .login-layout {
+    max-width: 32rem;
+    min-height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .projektbereich {
+    gap: 1.25rem;
+    border-right: 0;
+    border-bottom: 1px solid #e7e0ee;
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}

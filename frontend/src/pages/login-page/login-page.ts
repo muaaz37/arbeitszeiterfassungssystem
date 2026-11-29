@@ -5,6 +5,7 @@ import { AuthService } from '../../services/auth/auth-service';
 @Component({
   selector: 'app-login-page',
   templateUrl: './login-page.html',
+  styleUrl: './login-page.css',
 })
 export class LoginPage implements OnInit {
   private readonly auth = inject(AuthService);
