@@ -1,274 +1,170 @@
 # Personal-, Urlaubs- und Arbeitszeitmanagementsystem
 
-Webanwendung zur Verwaltung von Personal- und Abteilungsdaten, Urlaubsanträgen, Arbeitszeiten, Abwesenheiten, Dienstplänen, Auswertungen und Benachrichtigungen.
+Webanwendung zur Verwaltung von Personal, Urlaub und Arbeitszeiten mit Angular, Kotlin und Spring Boot. Keycloak übernimmt die Anmeldung, PostgreSQL speichert Konten und Rollen.
 
-> **Projektstatus:** Das Angular-Frontend unterstützt die Anmeldung über Keycloak. Die Spring-Boot-API prüft JWTs, Kontostatus und Berechtigungen. Benutzerkonten und Rollen werden in PostgreSQL gespeichert. Flyway verwaltet das Datenbankschema. Berechtigte Administratoren können in Angular Benutzerkonten anzeigen, anlegen, deaktivieren und reaktivieren sowie deren E-Mail-Adresse ändern.
+Anmeldung, Abmeldung, persönliche Passwortänderung, serverseitige Berechtigungsprüfung und administrative Benutzerverwaltung sind vorhanden. Die weiteren Fachmodule werden schrittweise ergänzt.
 
-## Vorgesehene Architektur
+## Schnellstart
 
-- **Frontend:** Angular mit TypeScript
-- **Backend:** Kotlin und Spring Boot als modularer Monolith
-- **API:** REST / JSON
-- **Datenbank:** PostgreSQL, Spring Data JPA und versionierte Migrationen
-- **Authentifizierung:** Keycloak / OpenID Connect
-- **Betrieb:** Docker Compose und HTTPS-Reverse-Proxy
+Voraussetzungen sind **Java 21**, **Docker mit Docker Compose** und **Node.js 24 mit npm 11**. Docker Desktop muss laufen. Die Ports 4200, 8080, 8081 und 5433 müssen verfügbar sein. Der Gradle Wrapper lädt Gradle automatisch herunter.
 
-Die fachlichen Backend-Module sind Benutzer/Rollen, Personal/Abteilungen, Urlaub, Zeit/Pausen, Abwesenheiten, Dienstplanung, Audit, Auswertungen und Benachrichtigungen. Die Datenverantwortung bleibt je Fachmodul getrennt.
-
-## Projektstruktur
-
-| Verzeichnis | Inhalt |
-| --- | --- |
-| frontend/ | Angular-Anwendung |
-| backend/ | Kotlin-/Spring-Boot-Anwendung |
-| infra/ (geplant) | Künftige Bündelung der Infrastruktur- und Deployment-Dateien |
-| docs/ | Architektur, API- und Projektdokumentation |
-| .github/ | Pull-Request-Vorlage, Issue-Vorlagen und später CI |
-
-Docker Compose und die Beispielkonfiguration liegen derzeit als `docker-compose.yml` und `.env.example` im Projektverzeichnis. Die Keycloak-Konfiguration liegt unter `keycloak/`. Ein separates `infra/`-Verzeichnis ist vorgesehen.
-
-
-## Lokale Entwicklungsumgebung
-
-Voraussetzung ist Docker mit Docker Compose. Führe die Befehle im Projektverzeichnis aus.
-
-### Infrastruktur starten
-
-1. Kopiere `.env.example` nach `.env`.
-2. Setze in `.env` die lokalen Passwörter:
-  - `POSTGRES_PASSWORD` für die Anwendungsdatenbank
-  - `KC_DB_PASSWORD` für die Keycloak-Datenbank
-  - `KC_BOOTSTRAP_ADMIN_PASSWORD` für die Keycloak Admin Console
-3. Starte die Infrastruktur:
-
-   ```sh
-   docker compose up -d --build
-   ```
-
-Beim ersten Start mit einer frischen Keycloak-Datenbank legt Keycloak das Administratorkonto automatisch an. Öffne die [Admin Console](http://localhost:8081/admin/) und melde dich mit `KC_BOOTSTRAP_ADMIN_USERNAME` (Standard `admin`) und `KC_BOOTSTRAP_ADMIN_PASSWORD` an.
-
-Öffne für den Login-Test die [Kontoseite des Projektrealms](http://localhost:8081/realms/arbeitszeiterfassung/account/) und melde dich als `test-user` an. Das Passwort steht in der Realm-Datei und ist ausschließlich für lokale Tests vorgesehen.
-
-`docker compose down` stoppt die Infrastruktur. Die Daten bleiben in den PostgreSQL-Volumes erhalten.
-
-### Keycloak und Spring Security
-
-| Einstellung | Lokaler Wert |
-| --- | --- |
-| Spring Security `issuer-uri` (Umgebungsvariable `KEYCLOAK_ISSUER_URI`) | `http://localhost:8081/realms/arbeitszeiterfassung` |
-| Erwartete API-Audience (Umgebungsvariable `KEYCLOAK_AUDIENCE`) | `arbeitszeiterfassung-api` |
-| Öffentliche Angular-Client-ID | `arbeitszeiterfassung` |
-| Anmeldeverfahren | Authorization Code Flow mit PKCE `S256` |
-| Redirect-URI | `http://localhost:4200/` |
-| Web Origin | `http://localhost:4200` |
-
-Der Realm-Import setzt für Zugriffstoken des Angular-Clients die Audience `arbeitszeiterfassung-api`. Bestehende Realms werden beim Start übersprungen. Für eine bereits eingerichtete lokale Umgebung im dedizierten Client Scope des Clients `arbeitszeiterfassung` einen Mapper vom Typ `Audience` mit der Custom Audience `arbeitszeiterfassung-api` anlegen und die Ausgabe im Access Token aktivieren. Danach ein neues Zugriffstoken beziehen.
-
-Sobald die Angular-Callback-Route feststeht, wird ihre vollständige URL als Redirect-URI in Angular und im Keycloak-Realm hinterlegt. Die Web Origin wird aktualisiert, wenn sich das Protokoll, der Host oder der Port des Frontends ändert.
-
-### Administration
-
-`admin` verwaltet Keycloak über die Admin Console. `test-app-admin` ist das lokale Testkonto für die fachliche Administration in der Anwendung. Die fachliche Rolle und den Kontostatus verwaltet Modul A in der Anwendungsdatenbank.
-
-### Frontend lokal starten
-
-Voraussetzungen sind Docker Compose, Java 21 und die folgenden Frontend-Werkzeuge:
-
-| Werkzeug | Version / unterstützter Bereich |
-| --- | --- |
-| Angular | 21.2.x; aktuell 21.2.26 im Lockfile, CLI und Build-Werkzeuge 21.2.31 |
-| Node.js | 24.x (`>=24.0.0 <25.0.0`); lokal mit 24.13.1 geprüft |
-| npm | 11.x; `packageManager` legt 11.11.0 fest, lokal zusätzlich mit 11.8.0 geprüft |
-
-Der dokumentierte Node.js-Bereich erfüllt die Versionsanforderungen der eingecheckten Angular- und Testabhängigkeiten. Die konkreten Paketstände sind in `frontend/package-lock.json` versioniert; `npm ci` installiert diese Stände. Nach Aktualisierungen des Lockfiles müssen die Versionsanforderungen erneut geprüft werden.
-
-Richte die lokale `.env` wie im Abschnitt „Infrastruktur starten“ beschrieben ein.
-Starte Keycloak und die Anwendungsdatenbank im Projektverzeichnis:
+### 1. Projekt klonen
 
 ```bash
-docker compose up -d keycloak app-db
+git clone https://github.com/muaaz37/arbeitszeiterfassungssystem.git
+cd arbeitszeiterfassungssystem
 ```
 
-Setze für den Backend-Prozess die Datenbank-Umgebungsvariablen aus dem Abschnitt „Datenbankverbindung und lokaler Start“, insbesondere `POSTGRES_PASSWORD`, beispielsweise in der IntelliJ-Startkonfiguration. Docker Compose liest die lokale `.env` automatisch; das lokal gestartete Backend übernimmt sie nicht automatisch.
+### 2. Backend und Infrastruktur starten
 
-Starte das Backend in einem zweiten Terminal im Projektverzeichnis:
+Starte das Backend im ersten Terminal.
 
 ```bash
 cd backend
-./gradlew bootRun
+./gradlew startLocal
 ```
 
-Sobald das Backend die Flyway-Migrationen ausgeführt hat, initialisiere die beiden Konten in der lokalen Compose-Entwicklungsumgebung. Führe dazu im Projektverzeichnis aus:
+Unter Windows den Wrapper mit `gradlew.bat startLocal` aufrufen.
+
+Gradle legt die lokale `.env` bei Bedarf aus der Vorlage an, startet PostgreSQL und Keycloak und wartet auf den Realm-Import. Es richtet den technischen Identity-Client mit den erforderlichen Rechten ein und übergibt die Zugangsdaten an Spring Boot. Flyway aktualisiert das Schema. Die beiden Testkonten werden mit den tatsächlichen Keycloak-IDs verknüpft.
+
+Wenn **„Lokale Testkonten sind bereit“** erscheint, ist der Start abgeschlossen. Das Terminal bleibt geöffnet und zeigt die Backend-Logs.
+
+### 3. Frontend starten
+
+Öffne für das Frontend ein zweites Terminal im Projektverzeichnis.
 
 ```bash
-bash scripts/lokale-testkonten.sh
+cd frontend
+npm start
 ```
 
-Das Skript liest die tatsächlichen Benutzer-IDs aus dem lokalen Keycloak-Realm. Es setzt die beiden Entwicklungskonten bei jedem Lauf auf aktiv und stellt ihre Testrollen wieder her: `test-app-admin` erhält `ADMINISTRATION`, `test-user` erhält `MITARBEITER`. Die festen Mitarbeiter-UUIDs sind Platzhalter, bis Modul B Mitarbeiterdatensätze bereitstellt. Die Initialisierung erfolgt ausschließlich durch diesen manuellen Aufruf.
+Der Befehl installiert die im Lockfile festgelegten Abhängigkeiten automatisch und startet Angular. Öffne **[http://localhost:4200](http://localhost:4200)**.
 
-Starte Angular in einem weiteren Terminal im Projektverzeichnis:
+### 4. Anmelden
+
+| Benutzername | Initiales Passwort | Rolle |
+| --- | --- | --- |
+| `test-app-admin` | `admin123` | Administration |
+| `test-user` | `test123` | Mitarbeiter |
+
+Die Konten sind ausschließlich für die lokale Entwicklung und Vorführung vorgesehen. Geänderte Passwörter, Rollen und Kontostatus bleiben bei Neustarts erhalten.
+
+Mit `test-app-admin` kannst du im Dashboard die Benutzerverwaltung öffnen und Konten anlegen, bearbeiten, deaktivieren und reaktivieren. Für die Anlage stehen zwei Entwicklungsmitarbeiter zur Auswahl. Neue Konten erhalten die Rolle `MITARBEITER`. Die Einrichtung ihres persönlichen Passworts erfolgt über Keycloak gemäß dem [API-Vertrag](docs/benutzerverwaltung-api.md).
+
+## Starten, stoppen und Logs
+
+| Aufgabe | Befehl oder Adresse |
+| --- | --- |
+| Infrastruktur und Backend starten | Im Ordner `backend` mit `./gradlew startLocal` |
+| Frontend starten | Im Ordner `frontend` mit `npm start` |
+| Backend oder Frontend beenden | `Strg+C` im jeweiligen Startterminal |
+| Container stoppen und Daten erhalten | Im Ordner `backend` mit `./gradlew stopLocal` |
+| Keycloak- und Datenbanklogs verfolgen | Im Ordner `backend` mit `./gradlew logsLocal` |
+| Frontend öffnen | [localhost:4200](http://localhost:4200/) |
+| Backend prüfen | [localhost:8080/actuator/health](http://localhost:8080/actuator/health) |
+| Keycloak-Admin-Konsole | [localhost:8081/admin](http://localhost:8081/admin/) |
+
+Die Datenbanken bleiben beim Stoppen in Docker-Volumes erhalten. Ein erneuter Start verwendet diese Daten weiter.
+
+## Lokale Konfiguration
+
+Der Schnellstart funktioniert mit den Entwicklungswerten aus [.env.example](.env.example). `startLocal` erstellt die ignorierte `.env` beim ersten Aufruf und liest eine vorhandene Datei ein. Variablen im Startterminal haben Vorrang. Gradle übernimmt das Laden der Konfiguration und die Client-Einrichtung.
+
+| Variable | Verwendung |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Passwort der Anwendungsdatenbank |
+| `APP_DB_NAME`, `APP_DB_USER` | Datenbankname und Benutzer |
+| `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_DB_NAME` | Keycloak-Datenbank |
+| `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD` | Technischer Keycloak-Administrator |
+| `KEYCLOAK_IDENTITY_CLIENT_SECRET` | Initiales Secret des technischen Clients |
+
+Die Vorlage enthält bewusst öffentliche lokale Entwicklungswerte. Echte Zugangsdaten gehören ausschließlich in die ignorierte `.env`. PostgreSQL und Keycloak werden durch Docker auf der Loopback-Adresse veröffentlicht. Für einen produktiven Betrieb sind eigene Geheimnisse, TLS und eine entsprechende Betriebskonfiguration erforderlich.
+
+Der technische Client `arbeitszeiterfassung-identity` verwendet den Client Credentials Flow. Er erhält im Projektrealm `Users/manage`, `Users/view` und den Default Client Scope `kc-admin-api`. Der Angular-Public-Client `arbeitszeiterfassung` verwendet den Authorization Code Flow mit PKCE.
+
+Ein vorhandener Identity-Client behält sein Secret. Gradle liest den aktuellen Wert aus Keycloak und übergibt ihn direkt an den Backend-Prozess. Nach einem Neuaufbau der Keycloak-Datenbank stellt `startLocal` den Client wieder her.
+
+## Tests und Build
+
+Für die PostgreSQL-Integrationstests muss Docker laufen. Die Prüfungen werden im Backend-Verzeichnis gestartet.
+
+```bash
+cd backend
+./gradlew clean build
+```
+
+Die Tests starten eigene PostgreSQL-Container. Die lokale Compose-Datenbank und die interaktiven Keycloak-Testkonten werden dafür nicht benötigt.
+
+Die Frontend-Prüfungen werden im Frontend-Verzeichnis gestartet.
 
 ```bash
 cd frontend
 npm ci
-npm start
-```
-
-Öffne die [Startseite](http://localhost:4200/) und klicke auf **Anmelden**. Nach der Anmeldung bei Keycloak erscheint das Dashboard mit der Benutzerkennung.
-
-Klicke im Dashboard auf **Abmelden**. Keycloak beendet die Sitzung und leitet dich zurück zur Startseite unter `http://localhost:4200/`. Dort wird wieder **Anmelden** angezeigt. 
-Wenn du `/dashboard` danach direkt aufrufst, ist eine erneute Anmeldung erforderlich.
-
-
-| Einstellung | Lokaler Wert | Bedeutung |
-| --- | --- | --- |
-| Angular | `http://localhost:4200` | Adresse des Frontends im Browser. |
-| Keycloak-URL | `http://localhost:8081` | Basisadresse des Keycloak-Servers, der die Anmeldung durchführt. |
-| Realm und Public Client-ID | jeweils `arbeitszeiterfassung` | Der Realm enthält die Benutzer und Anmeldeeinstellungen. Die Client-ID identifiziert das Angular-Frontend bei Keycloak. |
-| Login-Rücksprungadresse | `http://localhost:4200/` | Adresse, zu der Keycloak den Browser nach erfolgreicher Anmeldung zurückleitet. |
-| Anmeldeverfahren | Authorization Code Flow mit PKCE `S256` | Angular tauscht den Autorisierungscode gegen ein Zugriffstoken. PKCE bindet den Code an den Client, der die Anmeldung gestartet hat. |
-| Erwartete Backend-Audience | `arbeitszeiterfassung-api` | Wert, den das Backend im `aud`-Claim des Zugriffstokens erwartet. |
-| Lokaler API-Proxy | `/api/**` → `http://localhost:8080` | Der Angular-Entwicklungsserver leitet API-Anfragen an das lokale Spring-Boot-Backend weiter. |
-
-Melde dich für die Integrationsprüfung als `test-user` an und prüfe im Netzwerk-Tab des Browsers, ob `GET /api/v1/auth/me` den Status `200 OK` liefert. Die Antwort enthält `username: "test-user"` und die Keycloak-Benutzer-ID als `subject`.
-
-Angular verwendet `/api` als zentrale Backend-Adresse. Der HTTP-Interceptor ergänzt das Bearer-Token nur bei Aufrufen der eigenen API. Keycloak prüft vor dem Aufruf die Gültigkeit des Tokens und erneuert es bei Bedarf.
-
-Bei HTTP 401 bietet das Dashboard eine erneute Anmeldung an. Bei HTTP 403 zeigt es eine Meldung zur fehlenden Berechtigung. Bei einem Netzwerkfehler meldet es, dass die Backend-API momentan nicht erreichbar ist. Fehlgeschlagene API-Aufrufe werden nicht automatisch wiederholt.
-
-
-Führe Tests und Build im Verzeichnis `frontend/` aus:
-
-```bash
-npm test -- --watch=false
 npm run build
+npm test -- --watch=false
 ```
 
-#### Benutzerverwaltung lokal prüfen
+Die Paketstände sind in `frontend/package-lock.json` versioniert. Das Backend verwendet die Java-Toolchain 21. Das Frontend unterstützt Node.js 24.x und npm 11.x.
 
-Starte das Backend mit dem Spring-Profil `lokal` und dem konfigurierten Keycloak-Identity-Client. Melde dich als `test-app-admin` an und öffne im Dashboard die **Benutzerverwaltung**.
+## Architektur und Projektstruktur
 
-Beim Anlegen eines Kontos stehen bis zur Integration von Modul B die vereinbarten Entwicklungsmitarbeiter zur Auswahl.
+Das Backend ist ein modularer Monolith. Fachliche Repository-Schnittstellen sind von JPA-Adaptern getrennt. Fachmodule kommunizieren über ihre Fachschnittstellen. Kontostatus und Anwendungsrollen stammen aus PostgreSQL, die Identität aus dem validierten Keycloak-Token.
 
-## Benutzer- und Rollenpersistenz
+| Verzeichnis | Inhalt |
+| --- | --- |
+| `backend/` | Kotlin, Spring Boot, Security, Flyway und Backend-Tests |
+| `frontend/` | Angular, API-Dienste und Frontend-Tests |
+| `keycloak/` | Dockerfile und lokaler Realm-Import |
+| `docs/` | API- und Fachverträge |
+| `scripts/` | Zusätzliche manuelle Entwicklungswerkzeuge |
+| `.github/` | Issue- und Pull-Request-Vorlagen |
 
-Modul A speichert Anwendungskonten, Kontostatus und Rollenzuordnungen in PostgreSQL. Die fachlichen Repository-Interfaces liegen unter `benutzer.domain`. Die JPA-Adapter und Spring-Data-Repositories liegen unter `benutzer.persistence.jpa`. Andere Fachmodule beziehen Auskünfte über die Fachschnittstellen von Modul A.
+Die Fachmodule sind Benutzer/Rollen, Personal/Abteilungen, Urlaub, Zeit/Pausen, Abwesenheiten, Dienstplanung, Audit, Auswertungen und Benachrichtigungen.
 
-### Datenbankverbindung und lokaler Start
+### Daten und Migrationen
 
-Die folgenden Umgebungsvariablen konfigurieren das lokal gestartete Backend.
-
-| Variable | Standardwert | Verwendung |
-| --- | --- | --- |
-| `APP_DB_HOST` | `localhost` | Host der Anwendungsdatenbank |
-| `APP_DB_PORT` | `5433` | Veröffentlichter PostgreSQL-Port auf dem Entwicklungsrechner |
-| `APP_DB_NAME` | `arbeitszeiterfassung` | Datenbankname |
-| `APP_DB_USER` | `arbeitszeiterfassung` | Datenbankbenutzer |
-| `POSTGRES_PASSWORD` | Erforderlicher externer Wert | Passwort des Datenbankbenutzers |
-
-Nach der Einrichtung der lokalen `.env` gemäß dem Abschnitt zur Infrastruktur startet dieser Befehl die Anwendungsdatenbank im Projektverzeichnis.
-
-```sh
-docker compose up -d app-db
-```
-
-Docker Compose liest die `.env` im Projektverzeichnis. Für den lokal gestarteten Backend-Prozess müssen die Variablen ebenfalls in dessen Umgebung gesetzt sein, beispielsweise in der IntelliJ-Startkonfiguration. Benutzername, Datenbankname und Passwort müssen mit der eingerichteten Datenbank übereinstimmen.
-
-Das Backend wird anschließend im Verzeichnis `backend` gestartet.
-
-```sh
-./gradlew bootRun
-```
-
-Der Port `5433` wird zum PostgreSQL-Port `5432` im Container weitergeleitet. Der Compose-Dienst `app-db` speichert die Daten im Volume `app-db-data`. Die Variablen zur initialen Datenbankanlage werden beim ersten Start mit einem leeren Volume verwendet.
-
-#### Eigenes Passwort ändern
-
-1. Melde dich an und wähle im Dashboard **Passwort ändern**. Die persönliche Keycloak-Kontoverwaltung öffnet sich in einem neuen Tab.
-2. Wähle **Account Security → Signing in → My Password → Update**.
-3. Gib das neue Passwort ein, bestätige es und speichere die Änderung.
-4. Kehre über **Zurück zur Arbeitszeiterfassung** oder über den ursprünglichen
-   Dashboard-Tab zur Anwendung zurück.
-
-Keycloak prüft und speichert das Passwort. Die Passwortänderung beendet die aktuelle Anmeldung nicht automatisch. Wenn du dich mit dem neuen
-Passwort anmelden möchtest, wähle im Dashboard zuerst **Abmelden**.
-
-### Versionierte Migrationen
-
-Flyway führt beim Backend-Start die noch ausstehenden SQL-Dateien unter `backend/src/main/resources/db/migration/` aus.
+Flyway führt beim Backend-Start ausstehende Dateien unter `backend/src/main/resources/db/migration/` aus. Hibernate prüft das Schema mit `ddl-auto=validate`.
 
 | Migration | Änderung |
 | --- | --- |
-| `V1__benutzer_anlegen.sql` | Tabelle `benutzer` mit eindeutiger Kennung, Keycloak-ID und Mitarbeiterzuordnung |
-| `V2__rollen_anlegen.sql` | Tabellen `rolle` und `benutzerrolle` mit zusammengesetztem Primärschlüssel und Fremdschlüsseln |
-| `V3__rollen_initialisieren.sql` | Initialisierung von `MITARBEITER`, `VORGESETZTER`, `PERSONALVERWALTUNG` und `ADMINISTRATION` |
+| V1 | Benutzerkonten |
+| V2 | Rollen und Rollenzuordnungen |
+| V3 | Vier vordefinierte Anwendungsrollen |
 
-Hibernate prüft mit `spring.jpa.hibernate.ddl-auto=validate`, ob das Schema zu den JPA-Entities passt. Schemaänderungen erfolgen durch weitere Flyway-Migrationen. Bereits ausgeführte versionierte Migrationen werden beibehalten.
+Die Mitarbeiterzuordnung verwendet bis zur Bereitstellung von Modul B die dokumentierten Entwicklungsmitarbeiter. Nach der Bereitstellung ergänzt eine neue Migration den Fremdschlüssel auf die Mitarbeitertabelle. Bestehende Zuordnungen werden vorher abgeglichen.
 
-### Rollen und fachliche Berechtigungen
+### Weiterführende Dokumentation
 
-Die Tabellen `rolle` und `benutzerrolle` speichern die vier Anwendungsrollen und ihre Zuordnung zu Benutzern.
+- [Authentifizierung und Berechtigungen](docs/auth-contract.md)
+- [Administrative Benutzerverwaltung](docs/benutzerverwaltung-api.md)
+- [Zusammenarbeit, Commits und Reviews](CONTRIBUTING.md)
 
-Für die spätere Berechtigungsprüfung wird eine zentrale Zuordnung der vier vordefinierten Rollen zu fachlichen Berechtigungen im Code von Modul A vorgesehen. Die effektiven Berechtigungen eines Benutzers ergeben sich aus der Vereinigung der Berechtigungen seiner zugewiesenen Rollen.
+## Fehlerbehebung
 
-Die Berechtigungsprüfung verwendet den aktuellen Kontostatus und die Rollenzuordnungen aus PostgreSQL. Der zuständige Fachdienst prüft zusätzlich den Zugriff auf konkrete Mitarbeiter oder Abteilungen.
+### Docker ist nicht erreichbar
 
-Issue #10 stellt die Persistenz bereit. Die Ableitung und Durchsetzung der Berechtigungen wird im folgenden Berechtigungsarbeitspaket umgesetzt. Die reguläre Kontoanlage mit der Anfangsrolle Mitarbeiter und die Initialisierung des ersten Anwendungskontos mit der Rolle Administration erfolgen in der weiteren Benutzerverwaltung mit zugehöriger Keycloak-Identität und Mitarbeiterzuordnung.
+Docker Desktop starten und warten, bis die Engine bereit ist. Danach `./gradlew startLocal` erneut ausführen.
 
-### Abhängigkeit zu Modul B
+### Ein Port ist bereits belegt
 
-`benutzer.mitarbeiter_id` ist verpflichtend und eindeutig. Sobald Modul B die Tabelle `mitarbeiter` angelegt hat, ergänzt eine neue Flyway-Migration den Fremdschlüssel auf `mitarbeiter(mitarbeiter_id)`.
+Den vorherigen Backend- oder Frontend-Prozess mit `Strg+C` beenden. Das Backend verwendet Port 8080, Angular 4200. Docker veröffentlicht Keycloak auf 8081 und PostgreSQL auf 5433.
 
-Vor dieser Migration müssen alle vorhandenen Mitarbeiter-IDs auf existierende Mitarbeiter verweisen. Eventuell vorhandene ungültige Zuordnungen müssen vorher geklärt werden. Die Migration wird nach der Tabellenerstellung von Modul B eingeordnet und erhält eine freie Versionsnummer in der gemeinsamen Migrationsfolge.
+### Keycloak startet noch
 
-Die UUIDs in den Persistenztests dienen als Testdaten für diese Zuordnung. Die vollständige referenzielle Integrität wird mit der beschriebenen späteren Migration hergestellt.
+Beim ersten Start werden Images geladen und Datenbanken eingerichtet. Gradle wartet bis zu drei Minuten auf den Realm. `./gradlew logsLocal` zeigt in einem zusätzlichen Terminal die Containerlogs.
 
-### Keycloak-Identity-Adapter
+### PostgreSQL lehnt das Passwort ab
 
-Der Adapter legt Benutzeridentitäten im Keycloak-Realm `arbeitszeiterfassung` an. Er kann ihre E-Mail-Adresse ändern, sie aktivieren oder deaktivieren und ihren aktuellen Zustand anhand der Keycloak-ID abfragen. Wenn die Benutzeranlage fehlschlägt, kann der Adapter das bereits erstellte Keycloak-Konto löschen.
+PostgreSQL übernimmt sein initiales Passwort beim Anlegen des Volumes. Wurde das Passwort in einer bestehenden `.env` geändert, den bisherigen Wert wiederherstellen und erneut starten. Die Daten bleiben beim Start erhalten.
 
-Das Backend verwendet dafür den vertraulichen OpenID-Connect-Client `arbeitszeiterfassung-identity` mit aktiviertem Service Account und dem Client Credentials Flow. Der Service Account erhält im Realm die Admin-Berechtigungen **Users → manage** für die Benutzerverwaltung und **Users → view** für die Zustandsabfrage. Dem Client wird `kc-admin-api` als Default Client Scope zugewiesen.
+### Eine Benutzeranlage meldet einen Keycloak-Fehler
 
-| Umgebungsvariable | Lokaler Standardwert | Bedeutung |
-| --- | --- | --- |
-| `KEYCLOAK_IDENTITY_BASE_URL` | `http://localhost:8081` | Basisadresse von Keycloak |
-| `KEYCLOAK_IDENTITY_REALM` | `arbeitszeiterfassung` | Realm für die Identitätsverwaltung |
-| `KEYCLOAK_IDENTITY_CLIENT_ID` | `arbeitszeiterfassung-identity` | ID des technischen Clients |
-| `KEYCLOAK_IDENTITY_CLIENT_SECRET` | keiner | Secret für die Authentifizierung des technischen Clients |
+Das Backend mit `Strg+C` beenden und `./gradlew startLocal` erneut ausführen. Der Befehl prüft den technischen Client und dessen Zugriff. Die konkrete API-Fehlermeldung erscheint in der Benutzerverwaltung.
 
-Das Client-Secret wird dem Backend als lokale Umgebungsvariable übergeben, zum Beispiel über die IntelliJ-Startkonfiguration.
+### Ein Testkonto kann sich nicht mehr anmelden
 
-#### Persönliche Zugangsdaten einrichten
-
-Neue Identitäten werden aktiv angelegt. Ein Administrator öffnet das Konto in der Keycloak Admin Console unter **Users → Credentials** und setzt ein temporäres Passwort. Bei der ersten Anmeldung fordert Keycloak den Benutzer auf, ein persönliches Passwort zu setzen. Persönliche Zugangsdaten werden ausschließlich in Keycloak verwaltet.
-
-Nach der Deaktivierung verweigert Keycloak neue Anmeldungen. Nach der Reaktivierung kann sich der Benutzer mit seinen vorhandenen Zugangsdaten wieder anmelden. Die Keycloak-ID bleibt bei beiden Vorgängen erhalten.
-
-### Automatisierte Tests
-
-Voraussetzung ist eine laufende Docker-Umgebung. Im Verzeichnis `backend` führt dieser Befehl Build und Tests aus.
-
-```sh
-./gradlew clean build
-```
-
-Die Anwendungstests und `BenutzerPersistenzTests` verwenden PostgreSQL über Testcontainers. Spring übernimmt die Verbindungsdaten über `@ServiceConnection`. Flyway führt die Migrationen auf den frischen Testdatenbanken aus.
-
-Die Persistenztests prüfen die initialen Rollen, das Speichern und erneute Laden eines Benutzers mit mehreren Rollen, eindeutige Kennungen und Zuordnungen sowie den deaktivierten Kontostatus. Weitere Fälle prüfen unbekannte Kennungen und die Abweisung einer unbekannten Rolle vor der Speicherung.
-
-## Zusammenarbeit
-
-1. Eine Aufgabe als GitHub Issue erfassen.
-2. Einen kurzlebigen Branch vom aktuellen main erstellen, z. B. feat/12-urlaubsantrag.
-3. Änderungen lokal testen und mit aussagekräftigen Commits speichern.
-4. Einen Pull Request nach main erstellen und die Vorlage ausfüllen.
-5. Gegenseitig reviewen und nach erfolgreicher Prüfung mit **Create a merge commit** zusammenführen. So bleiben die einzelnen Commits und ihre Autoren nachvollziehbar.
-
-Details stehen in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Sicherheit
-
-Keine Passwörter, Tokens, privaten Schlüssel, echten Personaldaten oder produktiven Konfigurationswerte in Git speichern. Lokale Geheimnisse bleiben in ignorierten Umgebungsdateien; für notwendige Konfigurationsnamen werden später separate Beispiel-Dateien bereitgestellt.
+Ein selbst geändertes Passwort bleibt gespeichert. Ein deaktiviertes Anwendungskonto bleibt ebenfalls deaktiviert. Ein aktiver Administrator kann den Status in der Benutzerverwaltung ändern. Die Keycloak-Kontoverwaltung bietet die Passwortänderung für angemeldete Benutzer an.
 
 ## Lizenz
 

@@ -23,7 +23,7 @@ Bei HTTP 401 lautet der Code `ANMELDUNG_ERFORDERLICH`, bei HTTP 403 `ZUGRIFF_VER
 
 ## Benutzeranlage lokal prüfen
 
-Für den Backend-Start das Spring-Profil `lokal` aktivieren und den technischen Keycloak-Client wie im README einrichten. Die freien Testmitarbeiter für die Anlage sind `6ed50520-94db-418c-b26e-6a6323025095` und `ffc537c6-4571-4760-b68c-04ea459278e4`. Die Standardkonfiguration gibt keine Mitarbeiter-IDs frei. Die Rechte des aufrufenden Administrators stammen aus PostgreSQL.
+Für den lokalen Backend-Start im Verzeichnis `backend` den Befehl `./gradlew startLocal` ausführen. Infrastruktur, Identity-Client und Testkonten werden dabei automatisch eingerichtet. Die freien Testmitarbeiter für die Anlage sind `6ed50520-94db-418c-b26e-6a6323025095` und `ffc537c6-4571-4760-b68c-04ea459278e4`. Die Standardkonfiguration gibt keine Mitarbeiter-IDs frei. Die Rechte des aufrufenden Administrators stammen aus PostgreSQL.
 
 Beispiel für den JSON-Body von `POST /api/v1/benutzer`:
 
