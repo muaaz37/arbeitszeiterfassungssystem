@@ -15,6 +15,8 @@ interface BenutzerRepository {
 
     fun findeAlle(): List<Benutzer>
 
+    fun findeNachIdGesperrt(benutzerId: UUID): Benutzer?
+
     fun findeNachId(benutzerId: UUID): Benutzer?
 
     fun findeNachKeycloakId(keycloakId: String): Benutzer?

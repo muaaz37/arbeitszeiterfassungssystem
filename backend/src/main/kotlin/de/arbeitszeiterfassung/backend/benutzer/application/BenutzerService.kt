@@ -46,13 +46,12 @@ class BenutzerService(
         var aufgerufeneIdentitaet: String? = null
         val deaktivierungsfehler = try {
             transaktion.execute {
-                // Das UPDATE serialisiert Statusänderungen desselben Kontos bis zum Commit.
-                if (!benutzerRepository.aktualisiereStatus(id, aktiv)) throw BenutzerNichtGefunden()
-                val konto = checkNotNull(benutzerRepository.findeNachId(id))
+                val konto = benutzerRepository.findeNachIdGesperrt(id) ?: throw BenutzerNichtGefunden()
                 if (!aktiv && konto.rollen.any { it.bezeichnung == "ADMINISTRATION" }) {
                     throw AdminDeaktivierungGesperrt()
                 }
 
+                check(benutzerRepository.aktualisiereStatus(id, aktiv))
                 aufgerufeneIdentitaet = konto.keycloakId
                 try {
                     if (aktiv) identitaeten.aktiviereIdentitaet(konto.keycloakId)
@@ -77,9 +76,8 @@ class BenutzerService(
         var bestaetigteIdentitaet: String? = null
         try {
             transaktion.executeWithoutResult {
-                // Das UPDATE sperrt die Kontozeile bis zum Abschluss des Keycloak-Aufrufs und des Commits.
-                if (!benutzerRepository.aktualisiereEmail(id, email)) throw BenutzerNichtGefunden()
-                val konto = checkNotNull(benutzerRepository.findeNachId(id))
+                val konto = benutzerRepository.findeNachIdGesperrt(id) ?: throw BenutzerNichtGefunden()
+                check(benutzerRepository.aktualisiereEmail(id, email))
                 try {
                     identitaeten.aendereEmail(konto.keycloakId, email)
                 } catch (fehler: IdentityProviderFehler) {
