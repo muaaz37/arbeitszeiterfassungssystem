@@ -1,12 +1,17 @@
 import { Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ApiAccessError } from '../../services/auth/api-access-error';
 import { AuthMeService } from '../../services/auth/auth-me-service';
 import { AuthService } from '../../services/auth/auth-service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { PermissionsService } from '../../services/auth/permissions-service';
 
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
+  styleUrl: './dashboard.css',
+  imports: [RouterLink],
 })
 export class Dashboard {
   private readonly auth = inject(AuthService);
@@ -17,6 +22,13 @@ export class Dashboard {
 
   protected readonly abmeldungLaeuft = signal(false);
   protected readonly abmeldungFehlgeschlagen = signal(false);
+
+  protected readonly kannBenutzerVerwalten = signal(false);
+
+  protected readonly verwaltungszugriff = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('zugriff'))),
+    { initialValue: null },
+  );
 
   constructor() {
     this.authMe.getMe().pipe(takeUntilDestroyed()).subscribe({
@@ -29,6 +41,12 @@ export class Dashboard {
           showLogin: apiError?.kind === 'session',
         });
       },
+    });
+    inject(PermissionsService).kannBenutzerVerwalten().pipe(
+      takeUntilDestroyed(),
+    ).subscribe({
+      next: (erlaubt) => this.kannBenutzerVerwalten.set(erlaubt),
+      error: () => this.kannBenutzerVerwalten.set(false),
     });
   }
 
