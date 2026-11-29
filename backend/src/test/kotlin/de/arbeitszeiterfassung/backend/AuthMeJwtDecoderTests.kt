@@ -159,6 +159,18 @@ class AuthMeJwtDecoderTests @Autowired constructor(
     }
 
     @Test
+    fun `Verwaltungsendpunkt beantwortet ungueltiges Token im API-Fehlerformat`() {
+        mockMvc.get("/api/v1/benutzer") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer kein-jwt")
+        }.andExpect {
+            status { isUnauthorized() }
+            header { exists(HttpHeaders.WWW_AUTHENTICATE) }
+            jsonPath("$.code") { value("ANMELDUNG_ERFORDERLICH") }
+            jsonPath("$.status") { value(401) }
+        }
+    }
+
+    @Test
     fun `Decoder weist ein unlesbares Zugriffstoken ab`() {
         mockMvc.get("/api/v1/auth/me") {
             header(HttpHeaders.AUTHORIZATION, "Bearer kein-jwt")
