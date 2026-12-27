@@ -1,168 +1,153 @@
-import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import java.net.URI
-import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.nio.file.Files
-import java.nio.file.StandardOpenOption
 import java.time.Duration
 import org.gradle.api.tasks.SourceSetContainer
 
 val repositoryDirectory = projectDir.parentFile
 val localEnvironmentFile = repositoryDirectory.resolve(".env")
-val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
 val localStartupEnvironment = mutableMapOf<String, String>()
+val localServices = listOf("app-db", "db", "auth", "rest", "meta", "studio", "api-gw", "mailpit")
 
-fun environmentValues(file: File): Map<String, String> = file.readLines()
-    .map(String::trim)
-    .filter { it.isNotEmpty() && !it.startsWith("#") }
-    .associate { line ->
-        val parts = line.removePrefix("export ").split("=", limit = 2)
-        require(parts.size == 2) { "Ungültiger Eintrag in ${file.name}" }
-        parts[0].trim() to parts[1].trim().removeSurrounding("\"").removeSurrounding("'")
-    }
+fun lokaleVariable(name: String): String? {
+    System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
 
-fun localEnvironment(): Map<String, String> {
-    val defaults = environmentValues(repositoryDirectory.resolve(".env.example"))
-    val configured = if (localEnvironmentFile.exists()) environmentValues(localEnvironmentFile).filterValues { it.isNotBlank() } else emptyMap()
-    val supplied = System.getenv().filterKeys { it in defaults }.filterValues { it.isNotBlank() }
-    return defaults + configured + supplied
+    return localEnvironmentFile.takeIf { it.isFile }?.readLines()
+        ?.map(String::trim)
+        ?.filter { it.startsWith("$name=") }
+        ?.lastOrNull()
+        ?.substringAfter('=')
+        ?.trim()
+        ?.removeSurrounding("\"")
+        ?.removeSurrounding("'")
+        ?.takeIf { it.isNotEmpty() }
 }
 
-fun docker(arguments: List<String>, environment: Map<String, String>, capture: Boolean = false): String {
-    val builder = ProcessBuilder(listOf("docker", "compose") + arguments).directory(repositoryDirectory)
-    builder.environment().putAll(environment)
-    builder.redirectErrorStream(true)
-    val process = try {
+fun dockerCompose(argumente: List<String>, ausgabeErfassen: Boolean = false): String {
+    val builder = ProcessBuilder(listOf("docker", "compose", "--profile", "mail") + argumente)
+        .directory(repositoryDirectory)
+
+    if (ausgabeErfassen) {
+        builder.redirectError(ProcessBuilder.Redirect.DISCARD)
+    } else {
+        builder.inheritIO()
+    }
+
+    val prozess = try {
         builder.start()
-    } catch (error: java.io.IOException) {
-        throw GradleException("Docker mit Compose muss installiert und gestartet sein.", error)
+    } catch (fehler: java.io.IOException) {
+        throw GradleException("Docker mit Compose muss installiert und gestartet sein.", fehler)
     }
-    val output = process.inputStream.bufferedReader().use { reader ->
-        if (capture) reader.readText()
-        else {
-            reader.forEachLine { logger.lifecycle(it) }
-            ""
-        }
+
+    val ausgabe = if (ausgabeErfassen) {
+        prozess.inputStream.bufferedReader().use { it.readText() }
+    } else {
+        ""
     }
-    if (process.waitFor() != 0) {
-        throw GradleException("Docker Compose ist fehlgeschlagen. Prüfe Docker Desktop und ./gradlew logsLocal. $output")
+
+    if (prozess.waitFor() != 0) {
+        throw GradleException("Docker Compose ist fehlgeschlagen. Prüfe Docker Desktop und die Compose-Konfiguration.")
     }
-    return output.trim()
+
+    return ausgabe
 }
 
-fun keycloakRequest(path: String, method: String = "GET", data: Any? = null, token: String? = null, form: Boolean = false): Any? {
-    val builder = HttpRequest.newBuilder(URI("http://localhost:8081$path")).timeout(Duration.ofSeconds(15))
-    token?.let { builder.header("Authorization", "Bearer $it") }
-    val body = if (data == null) "" else if (form) {
-        @Suppress("UNCHECKED_CAST")
-        (data as Map<String, String>).entries.joinToString("&") {
-            URLEncoder.encode(it.key, Charsets.UTF_8) + "=" + URLEncoder.encode(it.value, Charsets.UTF_8)
+fun jsonObjekt(wert: Any?): Map<*, *> =
+    wert as? Map<*, *> ?: throw GradleException("Die Compose-Konfiguration hat ein ungültiges Format.")
+
+fun konfigurationswert(werte: Map<*, *>, name: String): String =
+    werte[name]?.toString()?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Die Compose-Konfiguration enthält keinen Wert für $name.")
+
+fun warteAufSupabase(jwksUrl: String) {
+    val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+    val anfrage = HttpRequest.newBuilder(URI(jwksUrl))
+        .timeout(Duration.ofSeconds(3))
+        .GET()
+        .build()
+
+    val ende = System.nanoTime() + Duration.ofSeconds(45).toNanos()
+    while (System.nanoTime() < ende) {
+        val erreichbar = try {
+            val antwort = client.send(anfrage, HttpResponse.BodyHandlers.ofString())
+            if (antwort.statusCode() != 200) {
+                false
+            } else {
+                val jwks = jsonObjekt(JsonSlurper().parseText(antwort.body()))
+                (jwks["keys"] as? List<*>)?.isNotEmpty() == true
+            }
+        } catch (_: java.io.IOException) {
+            false
+        } catch (_: groovy.json.JsonException) {
+            false
         }
-    } else JsonOutput.toJson(data)
-    if (data != null) builder.header("Content-Type", if (form) "application/x-www-form-urlencoded" else "application/json")
-    builder.method(method, if (data == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body))
-    val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-    if (response.statusCode() !in 200..299) {
-        throw GradleException("Keycloak-Einrichtung fehlgeschlagen, HTTP ${response.statusCode()} bei $path. Prüfe ./gradlew logsLocal.")
+
+        if (erreichbar) return
+        Thread.sleep(1000)
     }
-    return if (response.body().isBlank()) null else JsonSlurper().parseText(response.body())
-}
 
-@Suppress("UNCHECKED_CAST")
-fun jsonObject(value: Any?): Map<String, Any?> = value as Map<String, Any?>
-
-@Suppress("UNCHECKED_CAST")
-fun jsonList(value: Any?): List<Map<String, Any?>> = value as List<Map<String, Any?>>
-
-fun prepareIdentity(environment: Map<String, String>): Map<String, String> {
-    val token = jsonObject(keycloakRequest("/realms/master/protocol/openid-connect/token", "POST", mapOf(
-        "client_id" to "admin-cli", "grant_type" to "password",
-        "username" to environment.getValue("KC_BOOTSTRAP_ADMIN_USERNAME"),
-        "password" to environment.getValue("KC_BOOTSTRAP_ADMIN_PASSWORD")
-    ), form = true)).getValue("access_token").toString()
-    fun api(path: String, method: String = "GET", data: Any? = null): Any? =
-        keycloakRequest("/admin/realms/arbeitszeiterfassung$path", method, data, token)
-
-    api("", "PUT", mapOf("adminPermissionsEnabled" to true))
-    val name = "arbeitszeiterfassung-identity"
-    if (jsonList(api("/clients?clientId=$name")).isEmpty()) {
-        api("/clients", "POST", mapOf(
-            "clientId" to name, "protocol" to "openid-connect", "publicClient" to false,
-            "standardFlowEnabled" to false, "serviceAccountsEnabled" to true,
-            "secret" to environment.getValue("KEYCLOAK_IDENTITY_CLIENT_SECRET")
-        ))
-    }
-    val clientId = jsonList(api("/clients?clientId=$name")).single().getValue("id")
-    val secret = jsonObject(api("/clients/$clientId/client-secret")).getValue("value").toString()
-    val scopeId = jsonList(api("/client-scopes")).single { it["name"] == "kc-admin-api" }.getValue("id")
-    api("/clients/$clientId/default-client-scopes/$scopeId", "PUT")
-    val userId = jsonObject(api("/clients/$clientId/service-account-user")).getValue("id")
-    val permissionId = jsonList(api("/clients?clientId=admin-permissions")).single().getValue("id")
-    val auth = "/clients/$permissionId/authz/resource-server"
-    if (jsonList(api("$auth/policy?name=Identity-Servicekonto")).isEmpty()) {
-        api("$auth/policy/user", "POST", mapOf("name" to "Identity-Servicekonto", "type" to "user", "users" to listOf(userId)))
-    }
-    val policyId = jsonList(api("$auth/policy?name=Identity-Servicekonto")).single().getValue("id")
-    val scopes = jsonList(api("$auth/scope?max=100")).associate { it["name"] to it["id"] }
-    if (jsonList(api("$auth/policy?name=Identity-Benutzerverwaltung")).isEmpty()) {
-        api("$auth/permission/scope", "POST", mapOf(
-            "name" to "Identity-Benutzerverwaltung", "type" to "scope", "resourceType" to "Users",
-            "scopes" to listOf(scopes.getValue("manage"), scopes.getValue("view")), "policies" to listOf(policyId)
-        ))
-    }
-    val serviceToken = jsonObject(keycloakRequest("/realms/arbeitszeiterfassung/protocol/openid-connect/token", "POST",
-        mapOf("client_id" to name, "client_secret" to secret, "grant_type" to "client_credentials"), form = true))
-        .getValue("access_token").toString()
-    keycloakRequest("/admin/realms/arbeitszeiterfassung/users?max=1", token = serviceToken)
-
-    fun user(name: String): String = jsonList(api("/users?username=$name&exact=true")).singleOrNull()?.getValue("id")?.toString()
-        ?: throw GradleException("Lokales Testkonto $name fehlt im Projektrealm. Prüfe den Realm-Import.")
-    return mapOf(
-        "KEYCLOAK_IDENTITY_CLIENT_SECRET" to secret,
-        "LOKALER_ADMIN_KEYCLOAK_ID" to user("test-app-admin"),
-        "LOKALER_MITARBEITER_KEYCLOAK_ID" to user("test-user")
-    )
+    throw GradleException("Supabase Auth liefert noch keinen öffentlichen Signierschlüssel.")
 }
 
 tasks.register("prepareLocal") {
     group = "application"
-    description = "Startet die lokale Infrastruktur und richtet Keycloak für das Backend ein."
+    description = "Startet Supabase, Mailpit und die lokale Anwendungsdatenbank."
+
     doLast {
-        if (!localEnvironmentFile.exists()) {
-            Files.writeString(localEnvironmentFile.toPath(), repositoryDirectory.resolve(".env.example").readText(),
-                StandardOpenOption.CREATE_NEW)
-            logger.lifecycle("Lokale .env mit Entwicklungswerten angelegt.")
+        dockerCompose(listOf("up", "-d", "--wait", "--wait-timeout", "180") + localServices)
+
+        val ausgabe = dockerCompose(listOf("config", "--format", "json"), ausgabeErfassen = true)
+        val compose = try {
+            jsonObjekt(JsonSlurper().parseText(ausgabe))
+        } catch (_: groovy.json.JsonException) {
+            throw GradleException("Die aufgelöste Compose-Konfiguration konnte nicht gelesen werden.")
         }
-        val environment = localEnvironment()
-        docker(listOf("up", "-d", "--build", "--wait", "--wait-timeout", "180", "keycloak", "app-db"), environment)
-        logger.lifecycle("Warte auf den Keycloak-Realm …")
-        val deadline = System.nanoTime() + Duration.ofMinutes(3).toNanos()
-        var ready = false
-        while (!ready && System.nanoTime() < deadline) {
-            ready = try {
-                keycloakRequest("/realms/arbeitszeiterfassung/.well-known/openid-configuration") != null
-            } catch (_: Exception) { false }
-            if (!ready) Thread.sleep(1000)
-        }
-        if (!ready) throw GradleException("Keycloak ist noch nicht bereit. Prüfe ./gradlew logsLocal.")
-        // TCP-Anmeldung prüft auch die Zugangsdaten eines bereits vorhandenen PostgreSQL-Volumes.
-        docker(listOf("exec", "-T", "app-db", "sh", "-c",
-            "PGPASSWORD=\"\$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc 'select 1'"),
-            environment, capture = true)
-        localStartupEnvironment.putAll(environment)
-        localStartupEnvironment.putAll(prepareIdentity(environment))
-        localStartupEnvironment["SPRING_PROFILES_ACTIVE"] = "lokal"
-        localStartupEnvironment["LOKALE_TESTKONTEN_ENABLED"] = "true"
-        logger.lifecycle("Lokale Infrastruktur und Identity-Client sind bereit.")
+
+        val dienste = jsonObjekt(compose["services"])
+        val appDb = jsonObjekt(dienste["app-db"])
+        val datenbank = jsonObjekt(appDb["environment"])
+        val gateway = jsonObjekt(jsonObjekt(dienste["api-gw"])["environment"])
+        val auth = jsonObjekt(jsonObjekt(dienste["auth"])["environment"])
+
+        val datenbankPort = (appDb["ports"] as? List<*>)
+            ?.map(::jsonObjekt)
+            ?.firstOrNull { it["target"]?.toString() == "5432" }
+            ?.get("published")?.toString()
+            ?: throw GradleException("app-db veröffentlicht keinen PostgreSQL-Port.")
+
+        val supabaseUrl = konfigurationswert(gateway, "SUPABASE_PUBLIC_URL").trimEnd('/')
+        val jwksUrl = "$supabaseUrl/auth/v1/.well-known/jwks.json"
+        warteAufSupabase(jwksUrl)
+
+        val adminId = lokaleVariable("LOKALER_ADMIN_SUPABASE_ID")
+        val mitarbeiterId = lokaleVariable("LOKALER_MITARBEITER_SUPABASE_ID")
+
+        localStartupEnvironment.clear()
+        localStartupEnvironment.putAll(mapOf(
+            "SPRING_PROFILES_ACTIVE" to "lokal",
+            "APP_DB_HOST" to "localhost",
+            "APP_DB_PORT" to datenbankPort,
+            "APP_DB_NAME" to konfigurationswert(datenbank, "POSTGRES_DB"),
+            "APP_DB_USER" to konfigurationswert(datenbank, "POSTGRES_USER"),
+            "POSTGRES_PASSWORD" to konfigurationswert(datenbank, "POSTGRES_PASSWORD"),
+            "SUPABASE_PUBLIC_URL" to supabaseUrl,
+            "SUPABASE_SECRET_KEY" to konfigurationswert(gateway, "SUPABASE_SECRET_KEY"),
+            "SUPABASE_ISSUER_URI" to konfigurationswert(auth, "GOTRUE_JWT_ISSUER"),
+            "SUPABASE_JWKS_URI" to jwksUrl,
+            "LOKALE_TESTKONTEN_ENABLED" to (adminId != null || mitarbeiterId != null).toString(),
+        ))
+        adminId?.let { localStartupEnvironment["LOKALER_ADMIN_SUPABASE_ID"] = it }
+        mitarbeiterId?.let { localStartupEnvironment["LOKALER_MITARBEITER_SUPABASE_ID"] = it }
+
+        logger.lifecycle("Supabase und die lokale Infrastruktur sind bereit.")
     }
 }
 
 tasks.register<JavaExec>("startLocal") {
     group = "application"
-    description = "Startet Infrastruktur und Backend mit lokalen Testkonten."
+    description = "Startet die lokale Infrastruktur und das Spring-Boot-Backend."
     dependsOn("classes", "prepareLocal")
     classpath = project.extensions.getByType<SourceSetContainer>()["main"].runtimeClasspath
     mainClass.set("de.arbeitszeiterfassung.backend.BackendApplicationKt")
@@ -175,12 +160,12 @@ tasks.register<JavaExec>("startLocal") {
 
 tasks.register("logsLocal") {
     group = "application"
-    description = "Zeigt die laufenden Keycloak- und Datenbanklogs."
-    doLast { docker(listOf("logs", "--tail=100", "-f", "keycloak", "app-db"), localEnvironment()) }
+    description = "Zeigt die Logs der lokalen Infrastruktur."
+    doLast { dockerCompose(listOf("logs", "--tail=100", "-f") + localServices) }
 }
 
 tasks.register("stopLocal") {
     group = "application"
     description = "Stoppt die lokale Infrastruktur und erhält die Daten."
-    doLast { docker(listOf("stop"), localEnvironment()) }
+    doLast { dockerCompose(listOf("stop") + localServices) }
 }
