@@ -14,7 +14,6 @@ internal fun BenutzerRepository.speichereAktivesTestkonto(): Benutzer {
         kennung = "test-$subject",
         email = "$subject@example.test",
         aktiv = true,
-        keycloakId = subject,
         mitarbeiterId = UUID.randomUUID(),
         rollen = emptySet(),
         supabaseUserId = UUID.randomUUID()

@@ -68,7 +68,6 @@ class LokaleTestkonten(
                     kennung = kennung,
                     email = email,
                     aktiv = true,
-                    keycloakId = null,
                     mitarbeiterId = UUID.fromString(mitarbeiterId),
                     rollen = setOf(rollenNachName.getValue(rolle)),
                     supabaseUserId = supabaseId

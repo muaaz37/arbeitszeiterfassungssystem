@@ -7,7 +7,6 @@ data class Benutzer(
     val kennung: String,
     val email: String,
     val aktiv: Boolean,
-    val keycloakId: String?,
     val mitarbeiterId: UUID,
     val rollen: Set<Rolle>,
     val supabaseUserId: UUID? = null

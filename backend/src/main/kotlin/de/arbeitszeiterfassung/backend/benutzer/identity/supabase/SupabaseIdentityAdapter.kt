@@ -58,20 +58,20 @@ class SupabaseIdentityAdapter(
             benutzer.id.toString()
         }
 
-    override fun aendereEmail(keycloakId: String, email: String) {
-        aktualisiereIdentitaet(alsUuid(keycloakId), mapOf("email" to email))
+    override fun aendereEmail(identitaetsId: String, email: String) {
+        aktualisiereIdentitaet(alsUuid(identitaetsId), mapOf("email" to email))
     }
 
-    override fun aktiviereIdentitaet(keycloakId: String) {
-        aktualisiereIdentitaet(alsUuid(keycloakId), mapOf("ban_duration" to "none"))
+    override fun aktiviereIdentitaet(identitaetsId: String) {
+        aktualisiereIdentitaet(alsUuid(identitaetsId), mapOf("ban_duration" to "none"))
     }
 
-    override fun deaktiviereIdentitaet(keycloakId: String) {
-        aktualisiereIdentitaet(alsUuid(keycloakId), mapOf("ban_duration" to "876000h"))
+    override fun deaktiviereIdentitaet(identitaetsId: String) {
+        aktualisiereIdentitaet(alsUuid(identitaetsId), mapOf("ban_duration" to "876000h"))
     }
 
-    override fun leseIdentitaetszustand(keycloakId: String): Identitaetszustand {
-        val id = alsUuid(keycloakId)
+    override fun leseIdentitaetszustand(identitaetsId: String): Identitaetszustand {
+        val id = alsUuid(identitaetsId)
         val benutzer = supabaseAufruf {
             restClient.get()
                 .uri("/auth/v1/admin/users/{id}", id)
@@ -87,8 +87,8 @@ class SupabaseIdentityAdapter(
         )
     }
 
-    override fun loescheIdentitaet(keycloakId: String) {
-        val id = alsUuid(keycloakId)
+    override fun loescheIdentitaet(identitaetsId: String) {
+        val id = alsUuid(identitaetsId)
         supabaseAufruf {
             restClient.delete()
                 .uri("/auth/v1/admin/users/{id}", id)

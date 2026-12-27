@@ -19,7 +19,6 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 
 @SpringBootTest
 @Import(PostgreSqlTestConfiguration::class)
@@ -52,7 +51,6 @@ class LokaleTestkontenTests @Autowired constructor(
         assertEquals(setOf("ADMINISTRATION"), admin.rollen.map { it.bezeichnung }.toSet())
         assertEquals(setOf("MITARBEITER"), mitarbeiter.rollen.map { it.bezeichnung }.toSet())
         assertEquals("admin@example.test", admin.email)
-        assertNull(admin.keycloakId)
 
         val geaendert = admin.copy(aktiv = false, rollen = emptySet())
         konten.speichere(geaendert)

@@ -21,7 +21,6 @@ import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val ERSTER = "00000000-0000-4000-8000-000000000017"
@@ -75,7 +74,6 @@ class BenutzeranlageTests @Autowired constructor(
         verify(einladungen).sendeNachAnlage(UUID.fromString(id))
         val konto = requireNotNull(konten.findeNachId(UUID.fromString(id)))
         assertEquals(UUID.fromString(subject), konto.supabaseUserId)
-        assertNull(konto.keycloakId)
         assertEquals(UUID.fromString(ERSTER), konto.mitarbeiterId)
         assertEquals(name, konto.kennung)
         assertEquals(email, konto.email)

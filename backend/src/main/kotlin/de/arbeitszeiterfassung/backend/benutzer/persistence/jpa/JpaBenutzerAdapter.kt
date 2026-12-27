@@ -45,7 +45,6 @@ class JpaBenutzerAdapter(
             kennung = benutzer.kennung,
             email = benutzer.email,
             aktiv = benutzer.aktiv,
-            keycloakId = benutzer.keycloakId,
             mitarbeiterId = benutzer.mitarbeiterId,
             rollen = rollen.toMutableSet(),
             supabaseUserId = benutzer.supabaseUserId
@@ -67,12 +66,6 @@ class JpaBenutzerAdapter(
     }
 
     @Transactional(readOnly = true)
-    override fun findeNachKeycloakId(keycloakId: String): Benutzer? {
-        return benutzerJpaRepository.findByKeycloakId(keycloakId)
-            ?.toDomain()
-    }
-
-    @Transactional(readOnly = true)
     override fun findeNachSupabaseUserId(supabaseUserId: UUID): Benutzer? {
         return benutzerJpaRepository.findBySupabaseUserId(supabaseUserId)
             ?.toDomain()
@@ -84,7 +77,6 @@ class JpaBenutzerAdapter(
             kennung = kennung,
             email = email,
             aktiv = aktiv,
-            keycloakId = keycloakId,
             mitarbeiterId = mitarbeiterId,
             rollen = rollen.map { rolle ->
                 Rolle(

@@ -138,7 +138,6 @@ class BenutzerService(
             kennung = kennung,
             email = email,
             aktiv = true,
-            keycloakId = null,
             mitarbeiterId = mitarbeiterId,
             rollen = setOf(rolle),
             supabaseUserId = supabaseUserId
