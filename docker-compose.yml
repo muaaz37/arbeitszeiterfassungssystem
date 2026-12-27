@@ -54,6 +54,8 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    profiles:
+      - legacy
 
 volumes:
   postgres-data:
