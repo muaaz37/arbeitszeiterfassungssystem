@@ -10,6 +10,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.Identitaetszustand
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProviderFehler
 import de.arbeitszeiterfassung.backend.benutzer.domain.TechnischerZugriffAbgelehnt
+import de.arbeitszeiterfassung.backend.benutzer.domain.EinladungNichtMoeglich
 import org.springframework.http.MediaType
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.web.client.ResourceAccessException
@@ -96,6 +97,49 @@ class SupabaseIdentityAdapter(
         }
     }
 
+    override fun erzeugeEinladungstoken(identitaetsId: String, email: String): String {
+        val id = alsUuid(identitaetsId)
+        val benutzer = supabaseAufruf {
+            restClient.get()
+                .uri("/auth/v1/admin/users/{id}", id)
+                .retrieve()
+                .body(SupabaseBenutzer::class.java)
+                .bestaetigeIdentitaet(id)
+        }
+
+        val jetzt = Instant.now()
+
+        if (!email.equals(benutzer.email, ignoreCase = true)) {
+            throw EinladungNichtMoeglich("Die E-Mail-Adresse muss zuerst mit Supabase abgeglichen werden.")
+        }
+        if (benutzer.gesperrtBis?.isAfter(jetzt) == true) {
+            throw EinladungNichtMoeglich("Für ein gesperrtes Konto kann keine Einladung versendet werden.")
+        }
+        if (benutzer.emailBestaetigtAm != null) {
+            throw EinladungNichtMoeglich(
+                "Die E-Mail-Adresse wurde bereits bestätigt. Der Mitarbeiter kann die Passwortwiederherstellung nutzen."
+            )
+        }
+        if (benutzer.recoveryGesendetAm?.isAfter(jetzt.minusSeconds(60)) == true) {
+            throw EinladungNichtMoeglich("Bitte warte eine Minute, bevor du erneut eine Einladung versendest.")
+        }
+
+        return supabaseAufruf {
+            val link = restClient.post()
+                .uri("/auth/v1/admin/generate_link")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(mapOf("type" to "recovery", "email" to email))
+                .retrieve()
+                .body(SupabaseEinladungslink::class.java)
+
+            if (link == null || link.id != id || link.tokenHash.isNullOrBlank()) {
+                throw IdentityProviderFehler("Supabase hat keinen gültigen Einladungslink zurückgegeben.")
+            }
+
+            link.tokenHash
+        }
+    }
+
     private fun aktualisiereIdentitaet(id: UUID, aenderungen: Map<String, String>) {
         supabaseAufruf {
             restClient.put()
@@ -150,11 +194,19 @@ class SupabaseIdentityAdapter(
     private data class SupabaseBenutzer(
         val id: UUID,
         val email: String? = null,
-        @param:JsonProperty("banned_until") val gesperrtBis: Instant? = null
+        @param:JsonProperty("banned_until") val gesperrtBis: Instant? = null,
+        @param:JsonProperty("email_confirmed_at") val emailBestaetigtAm: Instant? = null,
+        @param:JsonProperty("recovery_sent_at") val recoveryGesendetAm: Instant? = null
     )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class SupabaseFehler(
         @param:JsonProperty("error_code") val code: String? = null
+    )
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private data class SupabaseEinladungslink(
+        val id: UUID,
+        @param:JsonProperty("hashed_token") val tokenHash: String? = null
     )
 }

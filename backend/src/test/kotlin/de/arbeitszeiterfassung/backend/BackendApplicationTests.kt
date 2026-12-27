@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-@SpringBootTest
+@SpringBootTest(properties = ["management.health.mail.enabled=false"])
 @AutoConfigureMockMvc
 @Import(
     BackendApplicationTests.TestEndpoint::class,

@@ -19,3 +19,5 @@ class IdentitaetsanbieterNichtErreichbar :
 
 class IdentitaetNichtGefunden :
     IdentityProviderFehler("Die Identität wurde nicht gefunden.")
+
+class EinladungNichtMoeglich(meldung: String) : IdentityProviderFehler(meldung)

@@ -1,6 +1,7 @@
 package de.arbeitszeiterfassung.backend.benutzer
 
 import de.arbeitszeiterfassung.backend.PostgreSqlTestConfiguration
+import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerEinladungsService
 import de.arbeitszeiterfassung.backend.benutzer.domain.*
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
 import de.arbeitszeiterfassung.backend.supabaseSubject
@@ -40,6 +41,9 @@ class BenutzeranlageTests @Autowired constructor(
     @MockitoBean
     lateinit var identitaeten: IdentityProvider
 
+    @MockitoBean
+    lateinit var einladungen: BenutzerEinladungsService
+
     private fun admin(): Benutzer {
         val konto = konten.speichereAktivesTestkonto()
         return konten.speichere(konto.copy(rollen = setOf(rollen.findeAlle().single { it.bezeichnung == "ADMINISTRATION" })))
@@ -61,8 +65,14 @@ class BenutzeranlageTests @Autowired constructor(
         val email = "$name@example.test"
         val subject = UUID.randomUUID().toString()
         `when`(identitaeten.legeIdentitaetAn(name, email)).thenReturn(subject)
-        val result = post(admin, anfrage(name, ERSTER).dropLast(1) + """, "benutzerId":"00000000-0000-4000-8000-000000000099"}""").andExpect { status { isCreated() } }.andReturn()
+        val result = post(admin, anfrage(name, ERSTER).dropLast(1) + """, "benutzerId":"00000000-0000-4000-8000-000000000099"}""")
+            .andExpect {
+                status { isCreated() }
+                jsonPath("$.einladungVersendet") { value(false) }
+            }
+            .andReturn()
         val id = JsonMapper.builder().build().readTree(result.response.contentAsByteArray)["id"].asString()
+        verify(einladungen).sendeNachAnlage(UUID.fromString(id))
         val konto = requireNotNull(konten.findeNachId(UUID.fromString(id)))
         assertEquals(UUID.fromString(subject), konto.supabaseUserId)
         assertNull(konto.keycloakId)
@@ -83,7 +93,7 @@ class BenutzeranlageTests @Autowired constructor(
             jsonPath("$.code") { value("MITARBEITER_ZUGEORDNET") }
         }
         verify(identitaeten).legeIdentitaetAn(name, email)
-        verifyNoMoreInteractions(identitaeten)
+        verifyNoMoreInteractions(identitaeten, einladungen)
     }
 
     @Test
@@ -99,7 +109,7 @@ class BenutzeranlageTests @Autowired constructor(
             }
         }
         post(konten.speichereAktivesTestkonto(), anfrage("test", ZWEITER)).andExpect { status { isForbidden() } }
-        verifyNoInteractions(identitaeten)
+        verifyNoInteractions(identitaeten, einladungen)
     }
 
     @Test
@@ -114,6 +124,7 @@ class BenutzeranlageTests @Autowired constructor(
         assertFalse(konten.existiertKennung(name))
         verify(identitaeten).legeIdentitaetAn(name, email)
         verifyNoMoreInteractions(identitaeten)
+        verifyNoInteractions(einladungen)
     }
 
     @Test
@@ -131,6 +142,7 @@ class BenutzeranlageTests @Autowired constructor(
             jsonPath("$.code") { value("MITARBEITER_ZUGEORDNET") }
         }
         verify(identitaeten).loescheIdentitaet(subject)
+        verifyNoInteractions(einladungen)
         assertFalse(konten.existiertKennung(name))
     }
 }

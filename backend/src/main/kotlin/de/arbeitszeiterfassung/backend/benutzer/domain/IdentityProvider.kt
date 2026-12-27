@@ -13,4 +13,7 @@ interface IdentityProvider {
     fun leseIdentitaetszustand(keycloakId: String): Identitaetszustand
 
     fun loescheIdentitaet(keycloakId: String)
+
+    fun erzeugeEinladungstoken(identitaetsId: String, email: String): String =
+        throw IdentityProviderFehler("Der Identitätsanbieter unterstützt keine Einladungen.")
 }

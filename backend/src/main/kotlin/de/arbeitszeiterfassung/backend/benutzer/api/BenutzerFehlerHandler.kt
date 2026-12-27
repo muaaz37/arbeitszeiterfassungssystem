@@ -5,10 +5,12 @@ import de.arbeitszeiterfassung.backend.benutzer.application.StatusAbgleichErford
 import de.arbeitszeiterfassung.backend.benutzer.application.SupabaseZuordnungFehlt
 import de.arbeitszeiterfassung.backend.benutzer.application.AnlageAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerNichtGefunden
+import de.arbeitszeiterfassung.backend.benutzer.application.EinladungsversandFehlgeschlagen
 import de.arbeitszeiterfassung.backend.benutzer.application.EmailAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterBereitsZugeordnet
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterUnbekannt
 import de.arbeitszeiterfassung.backend.benutzer.domain.BenutzerkennungBereitsVergeben
+import de.arbeitszeiterfassung.backend.benutzer.domain.EinladungNichtMoeglich
 import de.arbeitszeiterfassung.backend.benutzer.domain.EmailBereitsVergeben
 import de.arbeitszeiterfassung.backend.benutzer.domain.Identitaetskonflikt
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProviderFehler
@@ -55,6 +57,10 @@ class BenutzerFehlerHandler {
         is BenutzerkennungBereitsVergeben -> antwort(HttpStatus.CONFLICT, "KENNUNG_VERGEBEN", e.message!!)
         is EmailBereitsVergeben -> antwort(HttpStatus.CONFLICT, "EMAIL_VERGEBEN", e.message!!)
         is Identitaetskonflikt -> antwort(HttpStatus.CONFLICT, "IDENTITAETSKONFLIKT", e.message!!)
+        is EinladungNichtMoeglich ->
+            antwort(HttpStatus.CONFLICT, "EINLADUNG_NICHT_MOEGLICH", e.message!!)
+        is EinladungsversandFehlgeschlagen ->
+            antwort(HttpStatus.BAD_GATEWAY, "EINLADUNGSVERSAND_FEHLGESCHLAGEN", e.message!!)
         else -> antwort(HttpStatus.BAD_GATEWAY, "IDENTITAETSANBIETER_FEHLER", "Der Identitätsanbieter hat den Vorgang nicht bestätigt.")
     }
 
