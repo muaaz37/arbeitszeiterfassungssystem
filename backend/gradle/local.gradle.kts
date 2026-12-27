@@ -9,7 +9,7 @@ import org.gradle.api.tasks.SourceSetContainer
 val repositoryDirectory = projectDir.parentFile
 val localEnvironmentFile = repositoryDirectory.resolve(".env")
 val localStartupEnvironment = mutableMapOf<String, String>()
-val localServices = listOf("app-db", "db", "auth", "rest", "meta", "studio", "api-gw", "mailpit")
+val localServices = listOf("db", "auth", "rest", "meta", "studio", "api-gw", "mailpit")
 
 fun lokaleVariable(name: String): String? {
     System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
@@ -93,9 +93,11 @@ fun warteAufSupabase(jwksUrl: String) {
 
 tasks.register("prepareLocal") {
     group = "application"
-    description = "Startet Supabase, Mailpit und die lokale Anwendungsdatenbank."
+    description = "Startet Supabase und Mailpit."
 
     doLast {
+        val supabaseDbPasswort = lokaleVariable("SUPABASE_APP_DB_PASSWORD")
+            ?: throw GradleException("SUPABASE_APP_DB_PASSWORD fehlt in der lokalen Konfiguration.")
         dockerCompose(listOf("up", "-d", "--wait", "--wait-timeout", "180") + localServices)
 
         val ausgabe = dockerCompose(listOf("config", "--format", "json"), ausgabeErfassen = true)
@@ -106,16 +108,8 @@ tasks.register("prepareLocal") {
         }
 
         val dienste = jsonObjekt(compose["services"])
-        val appDb = jsonObjekt(dienste["app-db"])
-        val datenbank = jsonObjekt(appDb["environment"])
         val gateway = jsonObjekt(jsonObjekt(dienste["api-gw"])["environment"])
         val auth = jsonObjekt(jsonObjekt(dienste["auth"])["environment"])
-
-        val datenbankPort = (appDb["ports"] as? List<*>)
-            ?.map(::jsonObjekt)
-            ?.firstOrNull { it["target"]?.toString() == "5432" }
-            ?.get("published")?.toString()
-            ?: throw GradleException("app-db veröffentlicht keinen PostgreSQL-Port.")
 
         val supabaseUrl = konfigurationswert(gateway, "SUPABASE_PUBLIC_URL").trimEnd('/')
         val jwksUrl = "$supabaseUrl/auth/v1/.well-known/jwks.json"
@@ -126,12 +120,8 @@ tasks.register("prepareLocal") {
 
         localStartupEnvironment.clear()
         localStartupEnvironment.putAll(mapOf(
-            "SPRING_PROFILES_ACTIVE" to "lokal",
-            "APP_DB_HOST" to "localhost",
-            "APP_DB_PORT" to datenbankPort,
-            "APP_DB_NAME" to konfigurationswert(datenbank, "POSTGRES_DB"),
-            "APP_DB_USER" to konfigurationswert(datenbank, "POSTGRES_USER"),
-            "POSTGRES_PASSWORD" to konfigurationswert(datenbank, "POSTGRES_PASSWORD"),
+            "SPRING_PROFILES_ACTIVE" to "lokal,supabase-db",
+            "SUPABASE_APP_DB_PASSWORD" to supabaseDbPasswort,
             "SUPABASE_PUBLIC_URL" to supabaseUrl,
             "SUPABASE_SECRET_KEY" to konfigurationswert(gateway, "SUPABASE_SECRET_KEY"),
             "SUPABASE_ISSUER_URI" to konfigurationswert(auth, "GOTRUE_JWT_ISSUER"),
