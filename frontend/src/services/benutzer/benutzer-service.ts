@@ -27,11 +27,16 @@ export class BenutzerService {
     return this.http.get<Benutzer[]>(this.benutzerUrl);
   }
 
-  anlegen(anfrage: BenutzerAnlage): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(
+  anlegen(anfrage: BenutzerAnlage): Observable<{ id: string; einladungVersendet: boolean }> {
+    return this.http.post<{ id: string; einladungVersendet: boolean }>(
       this.benutzerUrl,
       anfrage,
     );
+  }
+
+  sendeEinladung(id: string): Observable<void> {
+    const url = `${this.benutzerUrl}/${encodeURIComponent(id)}/einladung`;
+    return this.http.post<void>(url, null);
   }
 
   aendereEmail(id: string, email: string): Observable<void> {

@@ -1,6 +1,6 @@
 <main class="passwort-seite" aria-labelledby="recovery-titel">
   <h1 id="recovery-titel">
-    {{ rueckkehr ? 'Neues Passwort setzen' : 'Passwort vergessen?' }}
+    {{ einladung ? 'Erstes Passwort festlegen' : (rueckkehr ? 'Neues Passwort setzen' : 'Passwort vergessen?') }}
   </h1>
 
   @if (fehler()) {
@@ -22,7 +22,7 @@
       </form>
     } @else if (arbeitet()) {
       <p role="status">Der Link wird geprüft …</p>
-    } @else {
+    } @else if (!einladung) {
       <p><a routerLink="/passwort-vergessen">Neuen Link anfordern</a></p>
     }
   } @else if (gesendet()) {

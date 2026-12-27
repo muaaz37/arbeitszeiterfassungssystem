@@ -14,7 +14,10 @@ export class PasswortWiederherstellen implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
 
+  private einladungstoken: string | null = null;
+
   protected readonly rueckkehr = this.route.snapshot.data['rueckkehr'] === true;
+  protected readonly einladung = this.route.snapshot.data['einladung'] === true;
   protected readonly arbeitet = signal(false);
   protected readonly linkGueltig = signal(false);
   protected readonly gesendet = signal(false);
@@ -22,7 +25,16 @@ export class PasswortWiederherstellen implements OnInit {
   protected readonly fehler = signal('');
 
   ngOnInit(): void {
-    if (this.rueckkehr) {
+    if (this.einladung) {
+      const fragment = this.route.snapshot.fragment ?? '';
+      this.einladungstoken = new URLSearchParams(fragment).get('token_hash') || null;
+      this.location.replaceState('/konto/erstes-passwort');
+
+      this.linkGueltig.set(this.einladungstoken !== null);
+      if (!this.einladungstoken) {
+        this.fehler.set('Die Einladung ist ungültig. Bitte einen Administrator um eine neue Einladung.');
+      }
+    } else if (this.rueckkehr) {
       void this.pruefeLink();
     }
   }
@@ -68,6 +80,18 @@ export class PasswortWiederherstellen implements OnInit {
     this.arbeitet.set(true);
 
     try {
+      if (this.einladungstoken) {
+        try {
+          await this.auth.bestaetigeEinladung(this.einladungstoken);
+          this.einladungstoken = null;
+        } catch {
+          this.einladungstoken = null;
+          this.linkGueltig.set(false);
+          this.fehler.set('Die Einladung ist ungültig oder abgelaufen. Bitte einen Administrator um eine neue Einladung.');
+          return;
+        }
+      }
+
       await this.auth.setzePasswortZurueck(passwort);
       formular.reset();
       this.gespeichert.set(true);

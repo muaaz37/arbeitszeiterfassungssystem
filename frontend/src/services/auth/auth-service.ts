@@ -137,6 +137,22 @@ export class AuthService {
     this.sitzung.set(data.session);
   }
 
+  async bestaetigeEinladung(tokenHash: string): Promise<void> {
+    this.recoveryAktiv.set(false);
+
+    const { data, error } = await this.supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'recovery',
+    });
+
+    if (error || !data.session || !this.recoveryAktiv()) {
+      throw error ?? new ApiAccessError('session');
+    }
+
+    this.sitzungGesperrt = false;
+    this.sitzung.set(data.session);
+  }
+
   async setzePasswortZurueck(passwort: string): Promise<void> {
     if (!this.recoveryAktiv() || this.sitzung() === null) {
       throw new ApiAccessError('session');

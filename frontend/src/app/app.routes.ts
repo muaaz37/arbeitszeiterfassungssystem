@@ -16,6 +16,11 @@ export const routes: Routes = [
     canActivate: [authGuard, benutzerverwaltungGuard],
   },
   { path: 'konto/passwort', component: PasswortAendern, canActivate: [authGuard] },
+  {
+    path: 'konto/erstes-passwort',
+    component: PasswortWiederherstellen,
+    data: { rueckkehr: true, einladung: true },
+  },
   { path: 'passwort-vergessen', component: PasswortWiederherstellen },
   {
     path: 'passwort-zuruecksetzen',
