@@ -10,10 +10,17 @@ export class AuthService {
   private readonly sitzung = signal<Session | null>(null);
   private sitzungGesperrt = false;
   private abmeldung: Promise<void> | null = null;
+  private readonly recoveryAktiv = signal(false);
 
   async init(): Promise<void> {
     const {data: {subscription}} = this.supabase.auth.onAuthStateChange(
-      (_ereignis, sitzung) => {
+      (ereignis, sitzung) => {
+        if (ereignis === 'PASSWORD_RECOVERY') {
+          this.recoveryAktiv.set(sitzung !== null);
+        } else if (ereignis === 'SIGNED_OUT') {
+          this.recoveryAktiv.set(false);
+        }
+
         if (!this.sitzungGesperrt) {
           this.sitzung.set(sitzung);
         }
@@ -26,7 +33,7 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    return !this.sitzungGesperrt && this.abmeldung === null && this.sitzung() !== null;
+    return !this.sitzungGesperrt && !this.recoveryAktiv() && this.abmeldung === null && this.sitzung() !== null;
   }
 
   async login(email: string, password: string): Promise<void> {
@@ -38,6 +45,7 @@ export class AuthService {
     }
 
     this.sitzungGesperrt = false;
+    this.recoveryAktiv.set(false);
     this.sitzung.set(data.session);
   }
 
@@ -103,5 +111,41 @@ export class AuthService {
     if (error) {
       throw error;
     }
+  }
+
+  async forderePasswortResetAn(email: string): Promise<void> {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/passwort-zuruecksetzen`,
+    });
+
+    if (error) throw error
+  }
+
+  async bestaetigePasswortReset(code: string, flowId: string | null): Promise<void> {
+    this.recoveryAktiv.set(false);
+
+    const { data, error } = await this.supabase.auth.exchangeCodeForSession(
+      code,
+      flowId ? { flowId } : undefined,
+    );
+
+    if (error || !data.session || !this.recoveryAktiv()) {
+      throw error ?? new ApiAccessError('session');
+    }
+
+    this.sitzungGesperrt = false;
+    this.sitzung.set(data.session);
+  }
+
+  async setzePasswortZurueck(passwort: string): Promise<void> {
+    if (!this.recoveryAktiv() || this.sitzung() === null) {
+      throw new ApiAccessError('session');
+    }
+
+    const { error } = await this.supabase.auth.updateUser({ password: passwort });
+    if (error) throw error
+
+    this.recoveryAktiv.set(false);
+    this.invalidateSession();
   }
 }

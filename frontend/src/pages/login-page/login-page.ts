@@ -1,11 +1,12 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth/auth-service';
 
 @Component({
   selector: 'app-login-page',
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
+  imports: [RouterLink]
 })
 export class LoginPage implements OnInit {
   private readonly auth = inject(AuthService);
