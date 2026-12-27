@@ -26,15 +26,31 @@
 
     <section class="anmeldebereich" aria-labelledby="anmelde-titel">
       <h2 id="anmelde-titel">Anmeldung</h2>
-      <p>Melde dich mit deinem Benutzerkonto an, um dein Dashboard zu öffnen.</p>
 
-      <button type="button" (click)="anmelden()">Anmelden</button>
+      <form (submit)="anmelden($event, email.value, passwort.value)">
+        <label for="anmelde-email">E-Mail-Adresse</label>
+        <input id="anmelde-email" #email type="email" autocomplete="username" required />
 
-      @if (loginFehlgeschlagen()) {
-        <p class="anmeldefehler" role="alert">
-          Die Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.
-        </p>
-      }
+        <label for="anmelde-passwort">Passwort</label>
+        <input
+          id="anmelde-passwort"
+          #passwort
+          type="password"
+          autocomplete="current-password"
+          required
+        />
+
+        <button type="submit" [disabled]="anmeldungLaeuft()">
+          {{ anmeldungLaeuft() ? 'Anmeldung läuft …' : 'Anmelden' }}
+        </button>
+
+        @if (loginFehlgeschlagen()) {
+          <p class="anmeldefehler" role="alert">
+            Die Anmeldung ist fehlgeschlagen. Prüfe deine Eingaben und versuche es erneut.
+          </p>
+        }
+      </form>
     </section>
+
   </div>
 </main>

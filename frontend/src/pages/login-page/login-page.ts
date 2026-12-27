@@ -11,6 +11,7 @@ export class LoginPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly anmeldungLaeuft = signal(false);
   protected readonly loginFehlgeschlagen = signal(false);
 
   ngOnInit(): void {
@@ -19,13 +20,24 @@ export class LoginPage implements OnInit {
     }
   }
 
-  protected async anmelden(): Promise<void> {
+  protected async anmelden(event: SubmitEvent, email: string, passwort: string): Promise<void> {
+    event.preventDefault();
+
+    if (this.anmeldungLaeuft()) {
+      return;
+    }
+
+
+    this.anmeldungLaeuft.set(true);
     this.loginFehlgeschlagen.set(false);
 
     try {
-      await this.auth.login();
+      await this.auth.login(email.trim(), passwort);
+      await this.router.navigateByUrl('/dashboard', { replaceUrl: true });
     } catch {
       this.loginFehlgeschlagen.set(true);
+    } finally {
+      this.anmeldungLaeuft.set(false);
     }
   }
 }

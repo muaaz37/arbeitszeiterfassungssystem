@@ -4,36 +4,28 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiAuthInterceptor } from './api-auth-interceptor';
-import { KEYCLOAK_CLIENT } from './auth-service';
+import { ApiAccessError } from './api-access-error';
+import { AuthService } from './auth-service';
 
 describe('apiAuthInterceptor', () => {
   const apiUrl = '/api/v1/auth/me';
-  const keycloak = {
-    authenticated: true,
-    token: 'old-token',
-    updateToken: vi.fn<(minValidity: number) => Promise<boolean>>(),
-    isTokenExpired: vi.fn<() => boolean>(),
-    clearToken: vi.fn<() => Promise<void>>(),
-    login: vi.fn<() => Promise<void>>(),
+  const auth = {
+    getAccessToken: vi.fn<() => Promise<string>>(),
+    invalidateSession: vi.fn(),
   };
 
   let client: HttpClient;
   let http: HttpTestingController;
 
   beforeEach(() => {
-    vi.resetAllMocks();
-    keycloak.authenticated = true;
-    keycloak.token = 'old-token';
-    keycloak.updateToken.mockResolvedValue(false);
-    keycloak.isTokenExpired.mockReturnValue(false);
-    keycloak.clearToken.mockResolvedValue(undefined);
-    keycloak.login.mockResolvedValue(undefined);
+    auth.getAccessToken.mockReset().mockResolvedValue('old-token');
+    auth.invalidateSession.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([apiAuthInterceptor])),
         provideHttpClientTesting(),
-        { provide: KEYCLOAK_CLIENT, useValue: keycloak },
+        { provide: AuthService, useValue: auth },
       ],
     });
 
@@ -47,7 +39,7 @@ describe('apiAuthInterceptor', () => {
     const result = firstValueFrom(client.get(apiUrl));
     const request = await vi.waitFor(() => http.expectOne(apiUrl));
 
-    expect(keycloak.updateToken).toHaveBeenCalledWith(30);
+    expect(auth.getAccessToken).toHaveBeenCalledOnce();
     expect(request.request.headers.get('Authorization')).toBe('Bearer old-token');
 
     request.flush({ subject: 'test-id', username: 'test-user' });
@@ -61,7 +53,7 @@ describe('apiAuthInterceptor', () => {
       const request = http.expectOne(url);
 
       expect(request.request.headers.has('Authorization')).toBe(false);
-      expect(keycloak.updateToken).not.toHaveBeenCalled();
+      expect(auth.getAccessToken).not.toHaveBeenCalled();
 
       request.flush({});
       await result;
@@ -70,13 +62,12 @@ describe('apiAuthInterceptor', () => {
 
   it('wartet bei parallelen Anfragen auf das erneuerte Token', async () => {
     const permissionsUrl = '/api/v1/me/permissions';
-    let finishRefresh!: (refreshed: boolean) => void;
+    let finishRefresh!: (token: string) => void;
 
-    keycloak.updateToken.mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        finishRefresh = resolve;
-      }),
-    );
+    const token = new Promise<string>((resolve) => {
+      finishRefresh = resolve;
+    });
+    auth.getAccessToken.mockReturnValue(token);
 
     const first = firstValueFrom(client.get(apiUrl));
     const second = firstValueFrom(client.get(permissionsUrl));
@@ -84,8 +75,7 @@ describe('apiAuthInterceptor', () => {
     http.expectNone(apiUrl);
     http.expectNone(permissionsUrl);
 
-    keycloak.token = 'new-token';
-    finishRefresh(true);
+    finishRefresh('new-token');
 
     const firstRequest = await vi.waitFor(() => http.expectOne(apiUrl));
     const secondRequest = await vi.waitFor(() => http.expectOne(permissionsUrl));
@@ -98,18 +88,14 @@ describe('apiAuthInterceptor', () => {
     await Promise.all([first, second]);
   });
 
-  it('startet nach fehlgeschlagenem Refresh den Login und hält die Anfrage zurück', async () => {
-    keycloak.updateToken.mockRejectedValue(new Error('Refresh rejected'));
+  it('hält die Anfrage bei fehlgeschlagenem Tokenabruf zurück', async () => {
+    auth.getAccessToken.mockRejectedValue(new ApiAccessError('session'));
 
     await expect(firstValueFrom(client.get(apiUrl))).rejects.toMatchObject({
       kind: 'session',
     });
 
     http.expectNone(apiUrl);
-    expect(keycloak.clearToken).toHaveBeenCalledOnce();
-    expect(keycloak.login).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ prompt: 'login' }),
-    );
   });
 
   it('meldet bei 401 einen Sitzungsfehler und wiederholt den Schreibaufruf nicht', async () => {
@@ -119,8 +105,7 @@ describe('apiAuthInterceptor', () => {
     request.flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await expect(result).rejects.toMatchObject({ kind: 'session' });
-    expect(keycloak.clearToken).toHaveBeenCalledOnce();
-    expect(keycloak.login).not.toHaveBeenCalled();
+    expect(auth.invalidateSession).toHaveBeenCalledOnce();
     http.expectNone(apiUrl);
   });
 
@@ -131,16 +116,15 @@ describe('apiAuthInterceptor', () => {
     request.flush(null, { status: 403, statusText: 'Forbidden' });
 
     await expect(result).rejects.toMatchObject({ kind: 'forbidden' });
-    expect(keycloak.clearToken).not.toHaveBeenCalled();
-    expect(keycloak.login).not.toHaveBeenCalled();
+    expect(auth.invalidateSession).not.toHaveBeenCalled();
   });
 
-  it('erhält die konkrete Backend-Meldung bei einem Keycloak-Fehler', async () => {
+  it('erhält die konkrete Backend-Meldung bei einem Identitätsanbieterfehler', async () => {
     const result = firstValueFrom(client.post('/api/v1/benutzer', {}));
     const request = await vi.waitFor(() => http.expectOne('/api/v1/benutzer'));
     const body = {
       code: 'IDENTITAETSANBIETER_FEHLER',
-      message: 'Keycloak hat den Vorgang nicht bestätigt.',
+      message: 'Der Identitätsanbieter hat den Vorgang nicht bestätigt.',
       status: 502,
     };
 
