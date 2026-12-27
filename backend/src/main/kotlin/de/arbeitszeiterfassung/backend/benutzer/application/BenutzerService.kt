@@ -24,13 +24,15 @@ import java.util.UUID
 data class Entwicklungsmitarbeiter(val mitarbeiterIds: Set<UUID> = emptySet())
 
 class AdminDeaktivierungGesperrt : RuntimeException("Administratorkonten können derzeit nicht deaktiviert werden.")
-class StatusAbgleichErforderlich : RuntimeException("Der Kontostatus muss mit Keycloak abgeglichen werden.")
+class StatusAbgleichErforderlich : RuntimeException("Der Kontostatus muss mit Supabase abgeglichen werden.")
 class BenutzerNichtGefunden : RuntimeException("Das Anwendungskonto wurde nicht gefunden.")
-class EmailAbgleichErforderlich : RuntimeException("Die E-Mail-Adresse muss mit Keycloak abgeglichen werden.")
+class EmailAbgleichErforderlich : RuntimeException("Die E-Mail-Adresse muss mit Supabase abgeglichen werden.")
 
 class MitarbeiterUnbekannt : RuntimeException("Der Mitarbeiter ist für die Anlage nicht freigegeben.")
 class MitarbeiterBereitsZugeordnet : RuntimeException("Für den Mitarbeiter besteht bereits ein Konto.")
 class AnlageAbgleichErforderlich : RuntimeException("Der Zustand der Benutzeranlage muss geprüft werden.")
+
+class SupabaseZuordnungFehlt : RuntimeException("Das Anwendungskonto ist noch keinem Supabase-Benutzer zugeordnet.")
 
 @Service
 @EnableConfigurationProperties(Entwicklungsmitarbeiter::class)
@@ -57,20 +59,21 @@ class BenutzerService(
                     throw AdminDeaktivierungGesperrt()
                 }
 
+                val identitaetsId = konto.supabaseUserId?.toString() ?: throw SupabaseZuordnungFehlt()
                 check(benutzerRepository.aktualisiereStatus(id, aktiv))
-                aufgerufeneIdentitaet = konto.keycloakId
+                aufgerufeneIdentitaet = identitaetsId
                 val fehler = try {
-                    if (aktiv) identitaeten.aktiviereIdentitaet(konto.keycloakId)
-                    else identitaeten.deaktiviereIdentitaet(konto.keycloakId)
+                    if (aktiv) identitaeten.aktiviereIdentitaet(identitaetsId)
+                    else identitaeten.deaktiviereIdentitaet(identitaetsId)
                     null
                 } catch (fehler: IdentityProviderFehler) {
-                    log.warn("Kontostatus nicht bestätigt: benutzerId={}, keycloakId={}, aktiv={}", id, konto.keycloakId, aktiv)
+                    log.warn("Kontostatus nicht bestätigt: benutzerId={}, supabaseUserId={}, aktiv={}", id, identitaetsId, aktiv)
                     if (aktiv) throw fehler
                     // Bei Deaktivierung zuerst die lokale Sperre committen, dann den Fehler melden.
                     fehler
                 }
                 val aktion = when {
-                    fehler != null -> AuditAktion.KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN
+                    fehler != null -> AuditAktion.IDENTITAETSSTATUS_ABGLEICH_FEHLGESCHLAGEN
                     aktiv -> AuditAktion.BENUTZER_AKTIVIERT
                     else -> AuditAktion.BENUTZER_DEAKTIVIERT
                 }
@@ -82,7 +85,7 @@ class BenutzerService(
             }
         } catch (fehler: RuntimeException) {
             if (aufgerufeneIdentitaet == null || fehler is IdentityProviderFehler) throw fehler
-            log.error("Kontostatus nach Transaktionsfehler abgleichen: benutzerId={}, keycloakId={}", id, aufgerufeneIdentitaet)
+            log.error("Kontostatus nach Transaktionsfehler abgleichen: benutzerId={}, supabaseUserId={}", id, aufgerufeneIdentitaet)
             throw StatusAbgleichErforderlich()
         }
         if (deaktivierungsfehler != null) throw deaktivierungsfehler
@@ -94,23 +97,24 @@ class BenutzerService(
         try {
             transaktion.executeWithoutResult {
                 val konto = benutzerRepository.findeNachIdGesperrt(id) ?: throw BenutzerNichtGefunden()
+                val identitaetsId = konto.supabaseUserId?.toString() ?: throw SupabaseZuordnungFehlt()
                 check(benutzerRepository.aktualisiereEmail(id, email))
                 try {
-                    identitaeten.aendereEmail(konto.keycloakId, email)
+                    identitaeten.aendereEmail(identitaetsId, email)
                 } catch (fehler: IdentityProviderFehler) {
-                    // Auch nach einem Timeout kann Keycloak die Änderung bereits übernommen haben.
+                    // Auch nach einem Timeout kann Supabase die Änderung bereits übernommen haben.
                     if (fehler !is EmailBereitsVergeben && fehler !is Identitaetskonflikt) {
-                        log.warn("E-Mail-Änderung nicht bestätigt: benutzerId={}, keycloakId={}", id, konto.keycloakId)
+                        log.warn("E-Mail-Änderung nicht bestätigt: benutzerId={}, supabaseUserId={}", id, identitaetsId)
                     }
                     throw fehler
                 }
-                bestaetigteIdentitaet = konto.keycloakId
+                bestaetigteIdentitaet = identitaetsId
                 audit.protokolliere(AuditEreignis(akteur, AuditAktion.BENUTZER_EMAIL_GEAENDERT,
                     "BENUTZER", id.toString(), mapOf("email" to konto.email), mapOf("email" to email)))
             }
         } catch (fehler: RuntimeException) {
             if (bestaetigteIdentitaet == null) throw fehler
-            log.error("E-Mail nach fehlgeschlagenem Commit abgleichen: benutzerId={}, keycloakId={}", id, bestaetigteIdentitaet)
+            log.error("E-Mail nach fehlgeschlagenem Commit abgleichen: benutzerId={}, supabaseUserId={}", id, bestaetigteIdentitaet)
             throw EmailAbgleichErforderlich()
         }
     }
@@ -122,8 +126,23 @@ class BenutzerService(
 
         val rolle = rollenRepository.findeAlle().single { it.bezeichnung == "MITARBEITER" }
         val id = UUID.randomUUID()
-        val keycloakId = identitaeten.legeIdentitaetAn(kennung, email)
-        val konto = Benutzer(id, kennung, email, aktiv = true, keycloakId, mitarbeiterId, setOf(rolle))
+        val identitaetsId = identitaeten.legeIdentitaetAn(kennung, email)
+        val supabaseUserId = try {
+            UUID.fromString(identitaetsId)
+        } catch (_: IllegalArgumentException) {
+            throw IdentityProviderFehler("Supabase hat eine ungültige Benutzer-ID zurückgegeben.")
+        }
+
+        val konto = Benutzer(
+            id = id,
+            kennung = kennung,
+            email = email,
+            aktiv = true,
+            keycloakId = null,
+            mitarbeiterId = mitarbeiterId,
+            rollen = setOf(rolle),
+            supabaseUserId = supabaseUserId
+        )
 
         try {
             transaktion.executeWithoutResult {
@@ -135,17 +154,17 @@ class BenutzerService(
             }
         } catch (fehler: DataIntegrityViolationException) {
             try {
-                identitaeten.loescheIdentitaet(keycloakId)
+                identitaeten.loescheIdentitaet(supabaseUserId.toString())
             } catch (_: IdentitaetNichtGefunden) {
                 // Die anzulegende Identität fehlt bereits.
             } catch (_: IdentityProviderFehler) {
-                abgleichErforderlich(id, keycloakId)
+                abgleichErforderlich(id, supabaseUserId)
             }
             pruefeZuordnung(kennung, mitarbeiterId)
             throw fehler
         } catch (_: RuntimeException) {
             // Bei unklarem Commit könnte PostgreSQL bereits auf diese Identität verweisen.
-            abgleichErforderlich(id, keycloakId)
+            abgleichErforderlich(id, supabaseUserId)
         }
         return id
     }
@@ -155,8 +174,8 @@ class BenutzerService(
         if (benutzerRepository.existiertMitarbeiterzuordnung(mitarbeiterId)) throw MitarbeiterBereitsZugeordnet()
     }
 
-    private fun abgleichErforderlich(id: UUID, keycloakId: String): Nothing {
-        log.error("Benutzeranlage abgleichen: benutzerId={}, keycloakId={}", id, keycloakId)
+    private fun abgleichErforderlich(id: UUID, supabaseUserId: UUID): Nothing {
+        log.error("Benutzeranlage abgleichen: benutzerId={}, supabaseUserId={}", id, supabaseUserId)
         throw AnlageAbgleichErforderlich()
     }
 }

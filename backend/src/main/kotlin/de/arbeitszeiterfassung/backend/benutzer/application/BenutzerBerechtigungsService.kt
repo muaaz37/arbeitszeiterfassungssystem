@@ -16,8 +16,20 @@ class BenutzerBerechtigungsService(
     override fun ermittleBerechtigungen(benutzerId: UUID): Set<String> =
         benutzerRepository.findeNachId(benutzerId)?.takeIf { it.aktiv }?.let(::rechteAusRollen).orEmpty()
 
+    fun findeAktivenBenutzerFuerSubject(subject: String): Benutzer? {
+        val supabaseUserId = try {
+            UUID.fromString(subject)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+
+        return benutzerRepository.findeNachSupabaseUserId(supabaseUserId)
+            ?.takeIf { it.aktiv }
+    }
+
     fun berechtigungenFuerAktivesSubject(subject: String): Set<String>? =
-        benutzerRepository.findeNachKeycloakId(subject)?.takeIf { it.aktiv }?.let(::rechteAusRollen)
+        findeAktivenBenutzerFuerSubject(subject)
+            ?.let(::rechteAusRollen)
 
     private fun rechteAusRollen(benutzer: Benutzer): Set<String> =
         benutzer.rollen.flatMapTo(mutableSetOf()) { rolle ->

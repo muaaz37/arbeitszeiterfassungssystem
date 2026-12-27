@@ -8,6 +8,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetsanbieterNichtE
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import de.arbeitszeiterfassung.backend.supabaseSubject
 import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
@@ -44,7 +45,7 @@ class BenutzerEmailTests @Autowired constructor(
     }
 
     private fun aendern(id: UUID, email: String, aufrufer: Benutzer?) = mvc.patch("/api/v1/benutzer/{id}", id) {
-        if (aufrufer != null) with(jwt().jwt { it.subject(aufrufer.keycloakId) })
+        if (aufrufer != null) with(jwt().jwt { it.subject(aufrufer.supabaseSubject) })
         contentType = MediaType.APPLICATION_JSON
         content = """{"email":"$email"}"""
     }
@@ -60,7 +61,7 @@ class BenutzerEmailTests @Autowired constructor(
         assertEquals(ziel.copy(email = neu), konten.findeNachId(ziel.id))
         assertEquals(ziel.email, sql.queryForObject("select altwerte->>'email' from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
         assertEquals(neu, sql.queryForObject("select neuwerte->>'email' from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
-        verify(identitaeten).aendereEmail(ziel.keycloakId, neu)
+        verify(identitaeten).aendereEmail(ziel.supabaseSubject, neu)
     }
 
     @Test
@@ -83,13 +84,13 @@ class BenutzerEmailTests @Autowired constructor(
     }
 
     @Test
-    fun `Keycloak-Konflikt und Timeout rollen die Datenbankaenderung zurueck`() {
+    fun `Supabase-Konflikt und Timeout rollen die Datenbankaenderung zurueck`() {
         val ziel = kontoMitRolle("MITARBEITER")
         val admin = kontoMitRolle("ADMINISTRATION")
         val konflikt = "vergeben@example.test"
         val timeout = "timeout@example.test"
-        doThrow(EmailBereitsVergeben()).`when`(identitaeten).aendereEmail(ziel.keycloakId, konflikt)
-        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).aendereEmail(ziel.keycloakId, timeout)
+        doThrow(EmailBereitsVergeben()).`when`(identitaeten).aendereEmail(ziel.supabaseSubject, konflikt)
+        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).aendereEmail(ziel.supabaseSubject, timeout)
 
         aendern(ziel.id, konflikt, admin).andExpect {
             status { isConflict() }
@@ -100,8 +101,8 @@ class BenutzerEmailTests @Autowired constructor(
             jsonPath("$.code") { value("IDENTITAETSANBIETER_FEHLER") }
         }
         assertEquals(ziel, konten.findeNachId(ziel.id))
-        verify(identitaeten).aendereEmail(ziel.keycloakId, konflikt)
-        verify(identitaeten).aendereEmail(ziel.keycloakId, timeout)
+        verify(identitaeten).aendereEmail(ziel.supabaseSubject, konflikt)
+        verify(identitaeten).aendereEmail(ziel.supabaseSubject, timeout)
         assertEquals(0L, sql.queryForObject("select count(*) from protokolleintrag where objekt_id=?", Long::class.java, ziel.id.toString()))
         verifyNoMoreInteractions(identitaeten)
     }

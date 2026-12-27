@@ -3,6 +3,7 @@ package de.arbeitszeiterfassung.backend.benutzer
 import de.arbeitszeiterfassung.backend.PostgreSqlTestConfiguration
 import de.arbeitszeiterfassung.backend.benutzer.domain.*
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import de.arbeitszeiterfassung.backend.supabaseSubject
 import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.*
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val ERSTER = "00000000-0000-4000-8000-000000000017"
@@ -44,7 +46,7 @@ class BenutzeranlageTests @Autowired constructor(
     }
 
     private fun post(konto: Benutzer, body: String) = mvc.post("/api/v1/benutzer") {
-        with(jwt().jwt { it.subject(konto.keycloakId) })
+        with(jwt().jwt { it.subject(konto.supabaseSubject) })
         contentType = MediaType.APPLICATION_JSON
         content = body
     }
@@ -62,7 +64,8 @@ class BenutzeranlageTests @Autowired constructor(
         val result = post(admin, anfrage(name, ERSTER).dropLast(1) + """, "benutzerId":"00000000-0000-4000-8000-000000000099"}""").andExpect { status { isCreated() } }.andReturn()
         val id = JsonMapper.builder().build().readTree(result.response.contentAsByteArray)["id"].asString()
         val konto = requireNotNull(konten.findeNachId(UUID.fromString(id)))
-        assertEquals(subject, konto.keycloakId)
+        assertEquals(UUID.fromString(subject), konto.supabaseUserId)
+        assertNull(konto.keycloakId)
         assertEquals(UUID.fromString(ERSTER), konto.mitarbeiterId)
         assertEquals(name, konto.kennung)
         assertEquals(email, konto.email)
@@ -100,7 +103,7 @@ class BenutzeranlageTests @Autowired constructor(
     }
 
     @Test
-    fun `Fehlende Bestaetigung von Keycloak erzeugt kein Konto und keinen Wiederholungsaufruf`() {
+    fun `Fehlende Bestaetigung von Supabase erzeugt kein Konto und keinen Wiederholungsaufruf`() {
         val name = "timeout"
         val email = "$name@example.test"
         `when`(identitaeten.legeIdentitaetAn(name, email)).thenThrow(IdentitaetsanbieterNichtErreichbar())

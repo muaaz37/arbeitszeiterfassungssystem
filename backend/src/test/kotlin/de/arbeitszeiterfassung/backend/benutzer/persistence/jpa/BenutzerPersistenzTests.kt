@@ -46,7 +46,7 @@ class BenutzerPersistenzTests @Autowired constructor(
 
         assertEquals(benutzer, gespeichert)
         assertEquals(benutzer, benutzerRepository.findeNachId(benutzer.id))
-        assertEquals(benutzer, benutzerRepository.findeNachKeycloakId(benutzer.keycloakId))
+        assertEquals(benutzer, benutzerRepository.findeNachKeycloakId(requireNotNull(benutzer.keycloakId)))
         assertEquals(setOf("MITARBEITER", "VORGESETZTER"), gespeichert.rollen.map { it.bezeichnung }.toSet())
     }
 
@@ -75,7 +75,7 @@ class BenutzerPersistenzTests @Autowired constructor(
         }
 
         assertNull(benutzerRepository.findeNachId(doppelt.id))
-        assertEquals(vorhanden, benutzerRepository.findeNachKeycloakId(vorhanden.keycloakId))
+        assertEquals(vorhanden, benutzerRepository.findeNachKeycloakId(requireNotNull(vorhanden.keycloakId)))
     }
 
     @Test
@@ -119,7 +119,7 @@ class BenutzerPersistenzTests @Autowired constructor(
         benutzerRepository.speichere(deaktiviert)
 
         assertEquals(deaktiviert, benutzerRepository.findeNachId(benutzer.id))
-        assertEquals(deaktiviert, benutzerRepository.findeNachKeycloakId(benutzer.keycloakId))
+        assertEquals(deaktiviert, benutzerRepository.findeNachKeycloakId(requireNotNull(benutzer.keycloakId)))
     }
 
     @Test
