@@ -2,7 +2,7 @@ import { InjectionToken } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const supabaseUrl = 'http://localhost:8000';
-const supabasePublishableKey = 'DEIN_SUPABASE_PUBLISHABLE_KEY';
+const supabasePublishableKey = 'sb_publishable_Z1Bz7ncNHtnWYqXSARrrmm_XHXS71M6';
 
 export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('Supabase client', {
   providedIn: 'root',
