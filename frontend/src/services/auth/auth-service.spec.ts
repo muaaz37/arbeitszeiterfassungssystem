@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth-service';
 import { SUPABASE_CLIENT } from './supabase-client';
@@ -28,7 +30,11 @@ describe('AuthService', () => {
     supabaseAuth.signOut.mockReset().mockResolvedValue({ error: null });
 
     TestBed.configureTestingModule({
-      providers: [{ provide: SUPABASE_CLIENT, useValue: { auth: supabaseAuth } }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SUPABASE_CLIENT, useValue: { auth: supabaseAuth } },
+      ],
     });
 
     auth = TestBed.inject(AuthService);

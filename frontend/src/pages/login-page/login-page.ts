@@ -15,25 +15,29 @@ export class LoginPage implements OnInit {
   protected readonly anmeldungLaeuft = signal(false);
   protected readonly loginFehlgeschlagen = signal(false);
 
+
   ngOnInit(): void {
     if (this.auth.isAuthenticated()) {
       void this.router.navigateByUrl('/dashboard', { replaceUrl: true });
     }
   }
 
-  protected async anmelden(event: SubmitEvent, email: string, passwort: string): Promise<void> {
+  protected async anmelden(event: SubmitEvent, identifikation: string, passwort: string): Promise<void> {
     event.preventDefault();
 
-    if (this.anmeldungLaeuft()) {
-      return;
-    }
-
+    const eingabe = identifikation.trim();
+    if (this.anmeldungLaeuft() || !eingabe) return;
 
     this.anmeldungLaeuft.set(true);
     this.loginFehlgeschlagen.set(false);
 
     try {
-      await this.auth.login(email.trim(), passwort);
+      if (eingabe.includes('@')) {
+        await this.auth.login(eingabe, passwort);
+      } else {
+        await this.auth.loginMitKennung(eingabe, passwort);
+      }
+
       await this.router.navigateByUrl('/dashboard', { replaceUrl: true });
     } catch {
       this.loginFehlgeschlagen.set(true);

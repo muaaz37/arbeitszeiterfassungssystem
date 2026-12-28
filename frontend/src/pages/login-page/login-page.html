@@ -27,9 +27,17 @@
     <section class="anmeldebereich" aria-labelledby="anmelde-titel">
       <h2 id="anmelde-titel">Anmeldung</h2>
 
-      <form (submit)="anmelden($event, email.value, passwort.value)">
-        <label for="anmelde-email">E-Mail-Adresse</label>
-        <input id="anmelde-email" #email type="email" autocomplete="username" required />
+      <form (submit)="anmelden($event, identifikation.value, passwort.value)">
+        <label for="anmelde-identifikation">E-Mail-Adresse oder Kennung</label>
+        <input
+          id="anmelde-identifikation"
+          #identifikation
+          type="text"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
 
         <label for="anmelde-passwort">Passwort</label>
         <input

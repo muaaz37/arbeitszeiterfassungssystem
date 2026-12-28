@@ -2,6 +2,15 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Session } from '@supabase/supabase-js';
 import { ApiAccessError } from './api-access-error';
 import { SUPABASE_CLIENT } from './supabase-client';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { authLoginUrl } from './api-config';
+
+
+interface AnmeldeTokens {
+  accessToken: string;
+  refreshToken: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -11,6 +20,7 @@ export class AuthService {
   private sitzungGesperrt = false;
   private abmeldung: Promise<void> | null = null;
   private readonly recoveryAktiv = signal(false);
+  private readonly http = inject(HttpClient);
 
   async init(): Promise<void> {
     const {data: {subscription}} = this.supabase.auth.onAuthStateChange(
@@ -39,14 +49,32 @@ export class AuthService {
   async login(email: string, password: string): Promise<void> {
     await this.abmeldung?.catch(() => undefined);
 
-    const {data, error} = await this.supabase.auth.signInWithPassword({email, password});
-    if (error || !data.session) {
-      throw error ?? new ApiAccessError('session');
+    const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
+    this.uebernehmeAnmeldung(data.session, error);
+  }
+
+  async loginMitKennung(kennung: string, passwort: string): Promise<void> {
+    await this.abmeldung?.catch(() => undefined);
+
+    const tokens = await firstValueFrom(
+      this.http.post<AnmeldeTokens>(authLoginUrl, { kennung, passwort }),
+    );
+    const { data, error } = await this.supabase.auth.setSession({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+
+    this.uebernehmeAnmeldung(data.session, error);
+  }
+
+  private uebernehmeAnmeldung(sitzung: Session | null, fehler: Error | null): void {
+    if (fehler || !sitzung) {
+      throw fehler ?? new ApiAccessError('session');
     }
 
     this.sitzungGesperrt = false;
     this.recoveryAktiv.set(false);
-    this.sitzung.set(data.session);
+    this.sitzung.set(sitzung);
   }
 
   async logout(): Promise<void> {
