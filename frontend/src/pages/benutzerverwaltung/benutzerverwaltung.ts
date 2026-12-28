@@ -17,6 +17,10 @@ const entwicklungsmitarbeiter = [
     id: 'ffc537c6-4571-4760-b68c-04ea459278e4',
     name: 'Entwicklungsmitarbeiter 2',
   },
+  {
+    id: 'fd4d8c88-6050-4b9b-99e9-133c04baca89',
+    name: 'Entwicklungsmitarbeiter 3',
+  }
 ];
 
 @Component({
@@ -45,7 +49,7 @@ export class Benutzerverwaltung {
   });
 
   protected readonly anlageForm = this.builder.group({
-    kennung: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)]],
+    kennung: ['', [Validators.required, Validators.pattern(/^[^@]*[^\s@][^@]*$/), Validators.maxLength(255)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
     mitarbeiterId: ['', Validators.required],
   });
@@ -108,7 +112,9 @@ export class Benutzerverwaltung {
 
     this.speichere(
       this.api.anlegen({ ...daten, kennung: daten.kennung.trim() }),
-      'Das Benutzerkonto wurde angelegt.',
+      (antwort) => antwort.einladungVersendet
+        ? 'Das Benutzerkonto wurde angelegt und die Einladung versendet.'
+        : 'Das Benutzerkonto wurde angelegt. Der Versand konnte nicht bestätigt werden. Du kannst die Einladung in der Benutzerliste erneut senden.',
     );
   }
 
@@ -123,6 +129,17 @@ export class Benutzerverwaltung {
     this.speichere(
       this.api.aendereEmail(konto.id, this.emailForm.getRawValue().email),
       'Die E-Mail-Adresse wurde gespeichert.',
+    );
+  }
+
+  protected sendeEinladung(konto: Benutzer): void {
+    if (this.speichert() || !konto.aktiv) {
+      return;
+    }
+
+    this.speichere(
+      this.api.sendeEinladung(konto.id),
+      'Die Einladung wurde versendet.',
     );
   }
 
@@ -141,7 +158,7 @@ export class Benutzerverwaltung {
     );
   }
 
-  private speichere(aufruf: Observable<unknown>, meldung: string): void {
+  private speichere<T>(aufruf: Observable<T>, meldung: string | ((antwort: T) => string)): void {
     this.speichert.set(true);
     this.schreibfehler.set('');
     this.erfolg.set('');
@@ -150,9 +167,9 @@ export class Benutzerverwaltung {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.speichert.set(false)),
     ).subscribe({
-      next: () => {
+      next: (antwort) => {
         this.schliesseFormulare();
-        this.erfolg.set(meldung);
+        this.erfolg.set(typeof meldung === 'function' ? meldung(antwort) : meldung);
         this.ladeBenutzer();
       },
       error: (fehler: unknown) => {
