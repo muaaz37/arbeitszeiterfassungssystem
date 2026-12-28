@@ -20,7 +20,8 @@ Für Modul A bezeichnet `objekttyp=BENUTZER` mit `objektId` die UUID des betroff
 | BENUTZER_DEAKTIVIERT | Alter und neuer Aktivstatus |
 | ROLLE_ZUGEWIESEN | Alte und neue Rollenbezeichner |
 | ROLLE_ENTZOGEN | Alte und neue Rollenbezeichner |
-| KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN | Alter lokaler Aktivstatus, gesperrter lokaler Status und gewünschter Keycloak-Status |
+| IDENTITAETSSTATUS_ABGLEICH_FEHLGESCHLAGEN | Alter lokaler Aktivstatus sowie neuer lokaler und gewünschter Status |
+| KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN | Historischer Aktionscode für vorhandene Audit-Einträge |
 
 Die Rollenoperationen verwenden die festgelegten Codes bei ihrer Implementierung in #26. Das Schema kann später durch weitere Fachmodule ergänzt werden. Für die aktuellen Codes erzwingt der Ereigniskonstruktor die angegebenen Feldnamen. Passwörter, Tokens und Client-Secrets gehören nicht in Audit-Ereignisse. E-Mail-Adressen und Kennungen sind die fachlichen Änderungsdaten.
 
@@ -30,8 +31,8 @@ Modul A bestimmt den Akteur anhand des JWT-Subjects aus dem Spring-Security-Kont
 
 Die Schreibschnittstelle verlangt eine bestehende Transaktion (`MANDATORY`). Benutzeranlage, E-Mail-Änderung und bestätigte Statusänderungen speichern die fachliche Änderung und das Audit-Ereignis gemeinsam in der PostgreSQL-Transaktion. Der Audit-Adapter erzwingt das Schreiben vor dem Commit, sodass ein Auditfehler die gesamte lokale Änderung zurückrollt. Kontoänderungen sperren zunächst die betroffene Benutzerzeile. Dadurch stammen die Altwerte aus dem vor dieser Änderung gültigen Stand.
 
-Keycloak nimmt an dieser lokalen Transaktion nicht teil. Der Kompensations- und Abgleichablauf aus #17 bleibt erforderlich. Bei fehlgeschlagener E-Mail-Änderung oder Aktivierung entsteht kein Erfolgseintrag. Die vorhandenen Warn-/Fehlerlogs enthalten die internen Zuordnungs-IDs für den Abgleich. Bei fehlgeschlagenem Deaktivierungsabgleich werden die lokale Sperre und `KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN` gemeinsam gespeichert. Die API liefert weiterhin einen Fehler. Bei einem Auditfehler wird auch diese lokale Transaktion zurückgerollt und ein Abgleich angefordert.
+Aufrufe an Supabase Auth laufen außerhalb der lokalen PostgreSQL-Transaktion. Der Kompensations- und Abgleichablauf aus #17 bleibt erforderlich. Bei fehlgeschlagener E-Mail-Änderung oder Aktivierung entsteht kein Erfolgseintrag. Die Warn- und Fehlerlogs enthalten die interne Benutzer-ID und die Supabase-ID für den Abgleich. Bestätigt Supabase eine Deaktivierung nicht, speichert das Backend die lokale Sperre zusammen mit `IDENTITAETSSTATUS_ABGLEICH_FEHLGESCHLAGEN`. Die API meldet anschließend den Fehler. Ein Auditfehler rollt die lokale Änderung zurück. Das Backend fordert bei Bedarf einen Abgleich an.
 
 ## Prüfung
 
-Die PostgreSQL-Integrationstests prüfen vollständige Speicherung mit fester Zeitquelle, Alt-/Neuwerte, Fremdschlüssel, gemeinsamen Commit und Rollback sowie die Verweigerung von Änderungen und Löschungen. Die Verwaltungs-API-Tests prüfen den Akteur aus dem Token, Erfolgseinträge und das Ausbleiben von Erfolgseinträgen bei Keycloak-Fehlern. Die Tests laufen mit `cd backend && ./gradlew clean build`.
+Die PostgreSQL-Integrationstests prüfen vollständige Speicherung mit fester Zeitquelle, Alt-/Neuwerte, Fremdschlüssel, gemeinsamen Commit und Rollback sowie die Verweigerung von Änderungen und Löschungen. Die Verwaltungs-API-Tests prüfen den Akteur aus dem Token, Erfolgseinträge und das Ausbleiben von Erfolgseinträgen bei Fehlern von Supabase Auth. Die Tests laufen mit `cd backend && ./gradlew clean build`.

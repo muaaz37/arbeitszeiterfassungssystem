@@ -4,74 +4,53 @@ Entwurf für Issue #6 zur gemeinsamen Prüfung.
 
 ## Lokale Dienstadressen
 
-Die Tabelle nennt die Adressen für die lokale Entwicklung mit Angular-Entwicklungsserver und Spring Boot auf dem Entwicklungsrechner. Die aktuelle Compose-Datei startet Keycloak und die beiden PostgreSQL-Datenbanken.
-
-Für den Serverbetrieb gibt das Pflichtenheft (AT-W-03-2, S. 61) die Bereitstellung der gesamten Anwendung mit Docker Compose vor. Der Browser erreicht Frontend, API und die öffentlichen Keycloak-Endpunkte über den HTTPS-Reverse-Proxy. PostgreSQL ist im internen Netz erreichbar (Architekturentwurf, Abschnitt 9.2).
-
 | Dienst | Adresse | Verwendung |
 | --- | --- | --- |
-| Angular | `http://localhost:4200/` | Einstieg in die Webanwendung im Browser |
-| Spring Boot | `http://localhost:8080` | Basis-URL der REST-API |
-| Keycloak | `http://localhost:8081` | Basis-URL für die Anmeldung im Projektrealm |
-| PostgreSQL (Anwendungsdatenbank) | `jdbc:postgresql://localhost:5433/arbeitszeiterfassung` | JDBC-Verbindung des lokal gestarteten Backends bei Verwendung des Standard-Datenbanknamens |
+| Angular | `http://localhost:4200» | Einstieg in die Webanwendung |
+| Spring Boot | `http://localhost:8080» | REST-API |
+| Supabase-Gateway | `http://localhost:8000» | Supabase Auth und Studio |
+| Supabase PostgreSQL | `jdbc:postgresql://127.0.0.1:5434/postgres?currentSchema=arbeitszeiterfassung» | JDBC-Verbindung des lokal gestarteten Backends |
 
-Docker Compose leitet den lokalen Port `5433` an `app-db:5432` weiter. Keycloak verwendet im Compose-Netz seine eigene Datenbank unter `keycloak-db:5432`.
+Für den Serverbetrieb sieht das Pflichtenheft (AT-W-03-2, S. 61) die Bereitstellung mit Docker Compose vor. Der Browser erreicht Frontend, API und die öffentlichen Supabase-Auth-Endpunkte über den HTTPS-Reverse-Proxy. PostgreSQL ist für den Zugriff aus dem internen Netz vorgesehen (Architekturentwurf, Abschnitt 9.2).
 
-## Lokale OIDC-Konfiguration
+## Lokale JWT-Konfiguration
 
-| Einstellung | Vereinbarter Wert |
+| Einstellung | Wert |
 | --- | --- |
-| Realm | `arbeitszeiterfassung` |
-| Öffentliche Angular-Client-ID | `arbeitszeiterfassung` |
-| Issuer | `http://localhost:8081/realms/arbeitszeiterfassung` |
-| Erwartete Audience der Backend-API | `arbeitszeiterfassung-api` |
+| Issuer | `http://localhost:8000/auth/v1» |
+| JWKS | `http://localhost:8000/auth/v1/.well-known/jwks.json» |
+| Signaturalgorithmus | `ES256» |
+| Audience | `authenticated» |
+
+Spring Security prüft Signatur, Issuer, Audience und Gültigkeit. Ein Zugriffstoken benötigt eine Ablaufzeit, UUIDs für `sub» und `session_id», die Sitzungsrolle `authenticated» und den Wert `false» für `is_anonymous».
 
 ## Anmeldung
 
-Der öffentliche Angular-Client verwendet den OpenID Connect Authorization Code Flow mit PKCE (`S256`).
+Angular bietet das gemeinsame Feld **E-Mail-Adresse oder Kennung** an. Eine Eingabe mit `@» verwendet die direkte Passwortanmeldung bei Supabase Auth. Eine Kennung verwendet `POST /api/v1/auth/login» mit `kennung» und `passwort».
 
-| Einstellung im lokalen Keycloak-Realm | Wert |
-| --- | --- |
-| Erlaubte Redirect-URI nach dem Login | `http://localhost:4200/` |
-| Erlaubte Web Origin für Angular | `http://localhost:4200` |
+Beim Login mit Kennung ermittelt Spring Boot intern das Anwendungskonto. Supabase prüft das Passwort. Das Backend prüft anschließend, dass das Zugriffstoken zur Supabase-ID des Kontos gehört. Bei Erfolg liefert der Endpunkt `accessToken» und `refreshToken». Angular übernimmt damit die Supabase-Sitzung und verwendet das Zugriffstoken bei geschützten API-Aufrufen als Bearer-Token.
 
-1. Angular erzeugt für den Anmeldeversuch einen zufälligen `code_verifier`. Es leitet den Browser mit der daraus abgeleiteten `code_challenge` und der vereinbarten Redirect-URI zu Keycloak.
-2. Der Benutzer meldet sich bei Keycloak an. Keycloak leitet den Browser mit einem kurz gültigen Autorisierungscode an die Redirect-URI zurück.
-3. Angular sendet den Code und den ursprünglichen `code_verifier` an den Token-Endpunkt von Keycloak. Keycloak vergleicht den daraus berechneten Prüfwert mit der ursprünglichen Challenge und stellt bei erfolgreicher Prüfung das Zugriffstoken aus.
-4. Angular sendet das Zugriffstoken bei geschützten Aufrufen der Spring-Boot-API im Header `Authorization: Bearer <access-token>`.
+Die Passwortänderung erfolgt in Angular über Supabase Auth. Der lokale Rücksprung für die Passwortwiederherstellung ist `http://localhost:4200/passwort-zuruecksetzen».
 
 ## Abmeldung
 
-Der Benutzer startet die Abmeldung über **Abmelden** im geschützten Dashboard. Angular veranlasst die OIDC-Abmeldung bei Keycloak und verwendet die lokal gehaltenen Tokens anschließend nicht weiter.
+**Abmelden** beendet die lokale Supabase-Sitzung. Angular kehrt zur Anmeldeseite zurück.
 
-Die vereinbarte lokale Logout-Rücksprungadresse ist `http://localhost:4200/`. Der Keycloak-Client muss diese Adresse für den Logout zulassen. Nach erfolgreicher Abmeldung landet der Benutzer auf der öffentlichen Startseite mit **Anmelden**.
-
-**Abnahmekriterium (AT-B-01-4).** Wird `/dashboard` nach der Abmeldung erneut aufgerufen, fordert die Anwendung eine neue Anmeldung an.
+**Abnahmekriterium (AT-B-01-4).** Wird `/dashboard» nach der Abmeldung erneut aufgerufen, fordert die Anwendung eine neue Anmeldung an.
 
 ## Identität des angemeldeten Benutzers
 
-Angular sendet bei `GET /api/v1/auth/me` das Keycloak-Zugriffstoken als Bearer-Token. Spring Security prüft Signatur, Aussteller, Audience und zeitliche Gültigkeit. Der Endpunkt aus Issue #9 liest die Identität aus dem geprüften Token.
-
-| JSON-Feld bei HTTP 200 | Claim im Zugriffstoken | Bedeutung |
-| --- | --- | --- |
-| `subject` | `sub` | Der Aussteller vergibt diese Kennung einmal pro Konto und verwendet sie auch nach einer Umbenennung weiter. Modul A verwendet sie zur Zuordnung über `benutzer.keycloak_id`. |
-| `username` | `preferred_username` | Aktueller Benutzername für die Anzeige in Angular. Er kann sich ändern. |
-
-Bei fehlendem oder ungültigem Zugriffstoken antwortet das Backend mit HTTP 401. Issue #9 überprüft die vereinbarten Felder mit einem tatsächlich von Keycloak ausgestellten Zugriffstoken.
-
-Aussteller und Subject identifizieren gemeinsam das Konto. Der Benutzername dient der Anzeige. [OpenID Connect Core, Abschnitt 5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability)
+`GET /api/v1/auth/me» liefert `subject» aus dem geprüften `sub» und `username» aus der gespeicherten Benutzerkennung. Ein fehlendes oder ungültiges Token führt zu `401». Ein gültiges Token ohne aktives Anwendungskonto führt zu `403».
 
 ## Zuordnung von Identität, Benutzerkonto und Mitarbeiter
 
 | Kennung | Zuständigkeit | Verwendung |
 | --- | --- | --- |
-| `sub` | Keycloak | Modul A sucht den Wert aus dem geprüften Zugriffstoken des vereinbarten Issuers in der eindeutigen Spalte `benutzer.keycloak_id`. |
-| `benutzer_id` | Modul A – Benutzer und Rollen | Die interne UUID identifiziert das gefundene Anwendungskonto. Zu diesem Konto gehören Kontostatus und Rollenzuordnungen. |
-| `mitarbeiter_id` | Modul B – Personal und Abteilungen | Die UUID identifiziert den Mitarbeiterdatensatz. Modul A speichert den Verweis in `benutzer.mitarbeiter_id`. |
+| `sub» | Supabase Auth | UUID der Supabase-Identität. Das Backend sucht das Konto über `benutzer.supabase_user_id». |
+| `benutzer_id» | Modul A – Benutzer und Rollen | Interne UUID des Anwendungskontos für Kontostatus, Rollen und Audit. |
+| `mitarbeiter_id» | Modul B – Personal und Abteilungen | UUID des zugeordneten Mitarbeiters. Modul A speichert den Verweis in `benutzer.mitarbeiter_id». |
 
-Jedes Anwendungskonto gehört zu genau einem Mitarbeiter. Ein Mitarbeiter kann bereits vor der Kontoanlage existieren und höchstens einem Anwendungskonto zugeordnet sein. Bei einer Änderung der Benutzerkennung bleibt die Verknüpfung über `keycloak_id` erhalten.
-
-Grundlage sind das Datenmodell und die Integritätsbedingungen in Kapitel 7 des Architekturentwurfs.
+Jedes Anwendungskonto gehört zu genau einem Mitarbeiter. Ein Mitarbeiter kann bereits vor der Kontoanlage existieren und höchstens einem Anwendungskonto zugeordnet sein. Grundlage sind das Datenmodell und die Integritätsbedingungen in Kapitel 7 des Architekturentwurfs.
 
 ## Fachliche Anwendungsrollen
 
@@ -88,7 +67,7 @@ Ein Benutzer kann mehrere Rollen besitzen. Die Berechtigungen ergeben sich aus d
 
 ### Technische Berechtigungsbezeichner
 
-Die folgenden Bezeichner bilden die Muss-Funktionen aus den Rollendiagrammen im Architekturentwurf (Anhang A) ab. Anmeldung und persönliche Passwortänderung laufen über Keycloak. Die Berechtigungen beschreiben erlaubte Aktionen. Für jede Aktion prüft der zuständige Fachdienst zusätzlich den Zugriff auf das konkrete Objekt.
+Die folgenden Bezeichner bilden die Muss-Funktionen aus den Rollendiagrammen im Architekturentwurf (Anhang A) ab. Die Berechtigungen beschreiben erlaubte Aktionen. Für jede Aktion prüft der zuständige Fachdienst zusätzlich den Zugriff auf das konkrete Objekt.
 
 | Zugewiesene Rolle | Berechtigungen |
 | --- | --- |
