@@ -1,12 +1,12 @@
 # Personal-, Urlaubs- und Arbeitszeitmanagementsystem
 
-Webanwendung zur Verwaltung von Personal, Urlaub und Arbeitszeiten mit Angular, Kotlin und Spring Boot. Keycloak übernimmt die Anmeldung, PostgreSQL speichert Konten und Rollen.
+Webanwendung zur Verwaltung von Personal, Urlaub und Arbeitszeiten mit Angular, Kotlin und Spring Boot. Selbst gehostetes Supabase Auth übernimmt die Anmeldung. Supabase PostgreSQL speichert die Anwendungskonten und Rollen.
 
 Anmeldung, Abmeldung, persönliche Passwortänderung, serverseitige Berechtigungsprüfung und administrative Benutzerverwaltung sind vorhanden. Die weiteren Fachmodule werden schrittweise ergänzt.
 
 ## Schnellstart
 
-Voraussetzungen sind **Java 21**, **Docker mit Docker Compose** und **Node.js 24 mit npm 11**. Docker Desktop muss laufen. Die Ports 4200, 8080, 8081 und 5433 müssen verfügbar sein. Der Gradle Wrapper lädt Gradle automatisch herunter.
+Voraussetzungen sind **Java 21**, **Docker mit Docker Compose** und **Node.js 24 mit npm 11**. Docker Desktop muss laufen. Die Ports 4200, 8080, 8000, 5434, 1025 und 8025 müssen verfügbar sein. Der Gradle Wrapper lädt Gradle automatisch herunter.
 
 ### 1. Projekt klonen
 
@@ -15,75 +15,82 @@ git clone https://github.com/muaaz37/arbeitszeiterfassungssystem.git
 cd arbeitszeiterfassungssystem
 ```
 
-### 2. Backend und Infrastruktur starten
+### 2. Frontend vorbereiten
 
-Starte das Backend im ersten Terminal.
+Installiere bei der Ersteinrichtung die im Lockfile festgelegten Abhängigkeiten:
+
+```bash
+cd frontend
+npm ci
+```
+
+Wiederhole diesen Schritt, wenn sich die Frontend-Abhängigkeiten geändert haben.
+
+### 3. Backend, Frontend und Infrastruktur starten
+
+Richte bei einer neuen Installation zuerst die [lokale Konfiguration](#lokale-konfiguration) ein. Führe dann aus dem Projektordner aus:
 
 ```bash
 cd backend
 ./gradlew startLocal
 ```
 
-Unter Windows den Wrapper mit `gradlew.bat startLocal` aufrufen.
+Unter Windows den Wrapper mit `.\gradlew.bat startLocal` aufrufen.
 
-Gradle legt die lokale `.env` bei Bedarf aus der Vorlage an, startet PostgreSQL und Keycloak und wartet auf den Realm-Import. Es richtet den technischen Identity-Client mit den erforderlichen Rechten ein und übergibt die Zugangsdaten an Spring Boot. Flyway aktualisiert das Schema. Die beiden Testkonten werden mit den tatsächlichen Keycloak-IDs verknüpft.
-
-Wenn **„Lokale Testkonten sind bereit“** erscheint, ist der Start abgeschlossen. Das Terminal bleibt geöffnet und zeigt die Backend-Logs.
-
-### 3. Frontend starten
-
-Öffne für das Frontend ein zweites Terminal im Projektverzeichnis.
-
-```bash
-cd frontend
-npm start
-```
-
-Der Befehl installiert die im Lockfile festgelegten Abhängigkeiten automatisch und startet Angular. Öffne **[http://localhost:4200](http://localhost:4200)**.
+Gradle startet Supabase, Mailpit, Spring Boot und Angular. Flyway aktualisiert das Anwendungsschema. Das Backend verknüpft die konfigurierten Testkonten mit ihren Supabase-Identitäten. Das Terminal bleibt geöffnet und zeigt die Ausgaben von Backend und Frontend.
 
 ### 4. Anmelden
 
-| Benutzername | Initiales Passwort | Rolle |
-| --- | --- | --- |
-| `test-app-admin` | `admin123` | Administration |
-| `test-user` | `test123` | Mitarbeiter |
+Öffne **[http://localhost:4200](http://localhost:4200)**. Gib im Feld **E-Mail-Adresse oder Kennung** entweder die E-Mail-Adresse oder die Benutzerkennung ein.
+
+| Benutzername | E-mail | Initiales Passwort | Rolle |
+| --- | --- | --- | --- |
+| `test-app-admin` | admin@example.de | `admin123` | Administration |
+| `test-user` | user@example.de | `test123` | Mitarbeiter |
 
 Die Konten sind ausschließlich für die lokale Entwicklung und Vorführung vorgesehen. Geänderte Passwörter, Rollen und Kontostatus bleiben bei Neustarts erhalten.
 
-Mit `test-app-admin` kannst du im Dashboard die Benutzerverwaltung öffnen und Konten anlegen, bearbeiten, deaktivieren und reaktivieren. Für die Anlage stehen zwei Entwicklungsmitarbeiter zur Auswahl. Neue Konten erhalten die Rolle `MITARBEITER`. Die Einrichtung ihres persönlichen Passworts erfolgt über Keycloak gemäß dem [API-Vertrag](docs/benutzerverwaltung-api.md).
+Mit `test-app-admin` kannst du im Dashboard die Benutzerverwaltung öffnen und Konten anlegen, bearbeiten, deaktivieren und reaktivieren. Für die Anlage stehen drei Entwicklungsmitarbeiter zur Auswahl. Neue Konten erhalten die Rolle `MITARBEITER`. Ihr persönliches Passwort richten sie über den Einladungslink in der Anwendung ein.
 
 ## Starten, stoppen und Logs
 
 | Aufgabe | Befehl oder Adresse |
 | --- | --- |
-| Infrastruktur und Backend starten | Im Ordner `backend` mit `./gradlew startLocal` |
-| Frontend starten | Im Ordner `frontend` mit `npm start` |
-| Backend oder Frontend beenden | `Strg+C` im jeweiligen Startterminal |
+| Gesamte Anwendung starten | Im Ordner `backend` mit `./gradlew startLocal` |
+| Backend und Frontend beenden | `Strg+C` im Startterminal |
 | Container stoppen und Daten erhalten | Im Ordner `backend` mit `./gradlew stopLocal` |
-| Keycloak- und Datenbanklogs verfolgen | Im Ordner `backend` mit `./gradlew logsLocal` |
+| Supabase- und Mailpit-Logs verfolgen | Im Ordner `backend` mit `./gradlew logsLocal` |
 | Frontend öffnen | [localhost:4200](http://localhost:4200/) |
 | Backend prüfen | [localhost:8080/actuator/health](http://localhost:8080/actuator/health) |
-| Keycloak-Admin-Konsole | [localhost:8081/admin](http://localhost:8081/admin/) |
+| Supabase Studio öffnen | [localhost:8000](http://localhost:8000/) |
+| Lokale E-Mails ansehen | [localhost:8025](http://localhost:8025/) |
 
 Die Datenbanken bleiben beim Stoppen in Docker-Volumes erhalten. Ein erneuter Start verwendet diese Daten weiter.
 
 ## Lokale Konfiguration
 
-Der Schnellstart funktioniert mit den Entwicklungswerten aus [.env.example](.env.example). `startLocal` erstellt die ignorierte `.env` beim ersten Aufruf und liest eine vorhandene Datei ein. Variablen im Startterminal haben Vorrang. Gradle übernimmt das Laden der Konfiguration und die Client-Einrichtung.
+Lege für eine neue Installation `.env` im Projektordner und `supabase/.env` aus den jeweiligen `.env.example`-Vorlagen an. Führe im Ordner `supabase` mit Bash zuerst `sh utils/generate-keys.sh` und dann `sh utils/add-new-auth-keys.sh` aus. Speichere die generierten Werte in `supabase/.env`. Die Vorlage enthält bereits die lokalen Mailpit-Einstellungen und die Rücksprungadresse für die Passwortwiederherstellung.
 
-| Variable | Verwendung |
+Führe im Projektordner `bash scripts/supabase-anwendungsschema.sh` aus. Öffne anschließend mit `docker compose exec db psql -X -U supabase_admin -d postgres` die PostgreSQL-Konsole, setze mit `\password aze_lokal` das Passwort für die Anwendungsrolle und beende die Konsole mit `\q`.
+
+Führe nach der Datenbank-Einrichtung einmal im Projektordner aus:
+
+```bash
+bash scripts/supabase-testkonten.sh
+```
+
+Unter Windows führst du den Befehl in Git Bash aus. Das Skript legt die
+ Konten `test-app-admin` und `test-user` mit den oben dokumentierten
+Testzugängen an.
+
+| Einstellung in der Projekt-`.env` | Verwendung |
 | --- | --- |
-| `POSTGRES_PASSWORD` | Passwort der Anwendungsdatenbank |
-| `APP_DB_NAME`, `APP_DB_USER` | Datenbankname und Benutzer |
-| `KC_DB_USERNAME`, `KC_DB_PASSWORD`, `KEYCLOAK_DB_NAME` | Keycloak-Datenbank |
-| `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD` | Technischer Keycloak-Administrator |
-| `KEYCLOAK_IDENTITY_CLIENT_SECRET` | Initiales Secret des technischen Clients |
+| `SUPABASE_APP_DB_PASSWORD` | Trage das Passwort der Rolle `aze_lokal` ein. |
+| `LOKALER_ADMIN_SUPABASE_ID` | Das Skript trägt die UUID des Admin-Kontos ein. |
+| `LOKALER_MITARBEITER_SUPABASE_ID` | Das Skript trägt die UUID des Mitarbeiterkontos ein. |
 
-Die Vorlage enthält bewusst öffentliche lokale Entwicklungswerte. Echte Zugangsdaten gehören ausschließlich in die ignorierte `.env`. PostgreSQL und Keycloak werden durch Docker auf der Loopback-Adresse veröffentlicht. Für einen produktiven Betrieb sind eigene Geheimnisse, TLS und eine entsprechende Betriebskonfiguration erforderlich.
-
-Der technische Client `arbeitszeiterfassung-identity` verwendet den Client Credentials Flow. Er erhält im Projektrealm `Users/manage`, `Users/view` und den Default Client Scope `kc-admin-api`. Der Angular-Public-Client `arbeitszeiterfassung` verwendet den Authorization Code Flow mit PKCE.
-
-Ein vorhandener Identity-Client behält sein Secret. Gradle liest den aktuellen Wert aus Keycloak und übergibt ihn direkt an den Backend-Prozess. Nach einem Neuaufbau der Keycloak-Datenbank stellt `startLocal` den Client wieder her.
+Beim nächsten `startLocal` richtet das Backend die Anwendungskonten und ihre
+Rollen ein. Für weitere Starts genügt `startLocal`.
 
 ## Tests und Build
 
@@ -94,7 +101,7 @@ cd backend
 ./gradlew clean build
 ```
 
-Die Tests starten eigene PostgreSQL-Container. Die lokale Compose-Datenbank und die interaktiven Keycloak-Testkonten werden dafür nicht benötigt.
+Die Tests starten eigene PostgreSQL-Container. Die lokale Supabase-Instanz und die interaktiven Testkonten werden dafür nicht benötigt.
 
 Die Frontend-Prüfungen werden im Frontend-Verzeichnis gestartet.
 
@@ -109,13 +116,13 @@ Die Paketstände sind in `frontend/package-lock.json` versioniert. Das Backend v
 
 ## Architektur und Projektstruktur
 
-Das Backend ist ein modularer Monolith. Fachliche Repository-Schnittstellen sind von JPA-Adaptern getrennt. Fachmodule kommunizieren über ihre Fachschnittstellen. Kontostatus und Anwendungsrollen stammen aus PostgreSQL, die Identität aus dem validierten Keycloak-Token.
+Das Backend ist ein modularer Monolith. Fachliche Repository-Schnittstellen sind von JPA-Adaptern getrennt. Fachmodule kommunizieren über ihre Fachschnittstellen. Kontostatus und Anwendungsrollen stammen aus PostgreSQL, die Identität aus dem validierten Supabase-Zugriffstoken.
 
 | Verzeichnis | Inhalt |
 | --- | --- |
 | `backend/` | Kotlin, Spring Boot, Security, Flyway und Backend-Tests |
 | `frontend/` | Angular, API-Dienste und Frontend-Tests |
-| `keycloak/` | Dockerfile und lokaler Realm-Import |
+| `supabase/` | Docker-Konfiguration für selbst gehostetes Supabase |
 | `docs/` | API- und Fachverträge |
 | `scripts/` | Zusätzliche manuelle Entwicklungswerkzeuge |
 | `.github/` | Issue- und Pull-Request-Vorlagen |
@@ -124,13 +131,17 @@ Die Fachmodule sind Benutzer/Rollen, Personal/Abteilungen, Urlaub, Zeit/Pausen, 
 
 ### Daten und Migrationen
 
-Flyway führt beim Backend-Start ausstehende Dateien unter `backend/src/main/resources/db/migration/` aus. Hibernate prüft das Schema mit `ddl-auto=validate`.
+Flyway führt beim Backend-Start ausstehende Dateien unter `backend/src/main/resources/db/migration/` im Schema `arbeitszeiterfassung` aus. Hibernate prüft das Schema mit `ddl-auto=validate`.
 
 | Migration | Änderung |
 | --- | --- |
 | V1 | Benutzerkonten |
 | V2 | Rollen und Rollenzuordnungen |
 | V3 | Vier vordefinierte Anwendungsrollen |
+| V4 | Audit-Protokolleinträge |
+| V5 | Supabase-ID für Benutzerkonten |
+| V6 | Alte Identitätsspalte optional machen |
+| V7 | Alte Identitätsspalte entfernen |
 
 Die Mitarbeiterzuordnung verwendet bis zur Bereitstellung von Modul B die dokumentierten Entwicklungsmitarbeiter. Nach der Bereitstellung ergänzt eine neue Migration den Fremdschlüssel auf die Mitarbeitertabelle. Bestehende Zuordnungen werden vorher abgeglichen.
 
@@ -148,23 +159,23 @@ Docker Desktop starten und warten, bis die Engine bereit ist. Danach `./gradlew 
 
 ### Ein Port ist bereits belegt
 
-Den vorherigen Backend- oder Frontend-Prozess mit `Strg+C` beenden. Das Backend verwendet Port 8080, Angular 4200. Docker veröffentlicht Keycloak auf 8081 und PostgreSQL auf 5433.
+Den vorherigen Anwendungsstart mit `Strg+C` beenden. Das Backend verwendet Port 8080, Angular 4200. Das Supabase-Gateway verwendet Port 8000, PostgreSQL 5434 und Mailpit die Ports 1025 und 8025.
 
-### Keycloak startet noch
+### Supabase startet noch
 
-Beim ersten Start werden Images geladen und Datenbanken eingerichtet. Gradle wartet bis zu drei Minuten auf den Realm. `./gradlew logsLocal` zeigt in einem zusätzlichen Terminal die Containerlogs.
+Beim ersten Start werden Images geladen und die Datenbank eingerichtet. `./gradlew logsLocal` zeigt in einem zusätzlichen Terminal die Containerlogs.
 
 ### PostgreSQL lehnt das Passwort ab
 
-PostgreSQL übernimmt sein initiales Passwort beim Anlegen des Volumes. Wurde das Passwort in einer bestehenden `.env` geändert, den bisherigen Wert wiederherstellen und erneut starten. Die Daten bleiben beim Start erhalten.
+Prüfe, ob `SUPABASE_APP_DB_PASSWORD` in der Projekt-`.env` mit dem Passwort der Rolle `aze_lokal` übereinstimmt. Starte die Anwendung nach einer Korrektur neu.
 
-### Eine Benutzeranlage meldet einen Keycloak-Fehler
+### Eine Benutzeranlage meldet einen Supabase-Fehler
 
-Das Backend mit `Strg+C` beenden und `./gradlew startLocal` erneut ausführen. Der Befehl prüft den technischen Client und dessen Zugriff. Die konkrete API-Fehlermeldung erscheint in der Benutzerverwaltung.
+Die konkrete API-Fehlermeldung erscheint in der Benutzerverwaltung. Prüfe bei einem Fehler beim technischen Zugriff zusätzlich die Backend-Ausgabe im Startterminal und die Supabase-Konfiguration in `supabase/.env`.
 
 ### Ein Testkonto kann sich nicht mehr anmelden
 
-Ein selbst geändertes Passwort bleibt gespeichert. Ein deaktiviertes Anwendungskonto bleibt ebenfalls deaktiviert. Ein aktiver Administrator kann den Status in der Benutzerverwaltung ändern. Die Keycloak-Kontoverwaltung bietet die Passwortänderung für angemeldete Benutzer an.
+Ein selbst geändertes Passwort bleibt gespeichert. Ein deaktiviertes Anwendungskonto bleibt ebenfalls deaktiviert. Ein aktiver Administrator kann den Status in der Benutzerverwaltung ändern. Über **Passwort vergessen?** lässt sich ein Reset anfordern. Bei der lokalen Konfiguration kommt die Nachricht in Mailpit an.
 
 ## Lizenz
 
