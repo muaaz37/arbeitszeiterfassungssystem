@@ -7,58 +7,32 @@
 
 # Self-Hosted Supabase with Docker
 
-This is the official Docker Compose setup for self-hosted Supabase. It provides a complete stack with all Supabase services running locally or on your infrastructure.
+This directory contains the adapted Docker Compose setup for self-hosted Supabase used by this project.
 
 ## Getting Started
 
-Follow the detailed setup guide in our documentation: [Self-Hosting with Docker](https://supabase.com/docs/guides/self-hosting/docker)
-
-The guide covers:
-- Prerequisites (Git and Docker)
-- Initial setup and configuration
-- Securing your installation
-- Accessing services
-- Updating your instance
+Follow the [project setup guide](../README.md) to configure the local environment, initialize the application schema and create the test accounts. The project README also documents the `startLocal` command.
 
 ## What's Included
 
 This Docker Compose configuration includes the following services:
 
 - **[Studio](https://github.com/supabase/supabase/tree/master/apps/studio)** - A dashboard for managing your self-hosted Supabase project
-- **[Envoy](https://www.envoyproxy.io/)** - API gateway (default; Kong is available as an optional override via `sh run.sh config add kong`)
+- **[Envoy](https://www.envoyproxy.io/)** - API gateway
 - **[Auth](https://github.com/supabase/auth)** - JWT-based authentication API for user sign-ups, logins, and session management
 - **[PostgREST](https://github.com/PostgREST/postgrest)** - Web server that turns your PostgreSQL database directly into a RESTful API
-- **[Realtime](https://github.com/supabase/realtime)** - Elixir server that listens to PostgreSQL database changes and broadcasts them over websockets
-- **[Storage](https://github.com/supabase/storage)** - RESTful API for managing files in S3, with Postgres handling permissions
-- **[imgproxy](https://github.com/imgproxy/imgproxy)** - Fast and secure image processing server
 - **[postgres-meta](https://github.com/supabase/postgres-meta)** - RESTful API for managing Postgres (fetch tables, add roles, run queries)
 - **[PostgreSQL](https://github.com/supabase/postgres)** - Object-relational database with over 30 years of active development
-- **[Edge Runtime](https://github.com/supabase/edge-runtime)** - Web server based on Deno runtime for running JavaScript, TypeScript, and WASM services
-- **[Logflare](https://github.com/Logflare/logflare)** - Log management and event analytics platform
-- **[Vector](https://github.com/vectordotdev/vector)** - High-performance observability data pipeline for logs
-- **[Supavisor](https://github.com/supabase/supavisor)** - Supabase's Postgres connection pooler
+- **Mailpit** - Local inbox for invitation and password reset emails, enabled by the `mail` profile
 
 ## Documentation
 
 - **[Self-Hosting with Docker](https://supabase.com/docs/guides/self-hosting/docker)** - Setup and configuration guides
-- **[CHANGELOG.md](./CHANGELOG.md)** - Track recent updates and changes to services
-- **[versions.md](./versions.md)** - Complete history of Docker image versions for rollback reference
 - **[Ask DeepWiki / Supabase](https://deepwiki.com/supabase/supabase/3-self-hosted-deployment)** - DeepWiki-generated description of self-hosted configuration
-- **[CONFIG.md](./CONFIG.md)** - Configuration reference for all environment variables
-- **[Update your deployment](https://supabase.com/docs/guides/self-hosting/updating)** - Update an existing deployment with `update.sh`
 
 ## Updates
 
-Back up your database, then:
-
-```sh
-sh update.sh --dry-run   # optional preview
-sh update.sh
-sh run.sh pull && sh run.sh recreate
-```
-
-See the **[update guide](https://supabase.com/docs/guides/self-hosting/updating)** for conflicts,
-breaking changes, pinning a release, and older installs without `.supabase-version`.
+Back up the database before changing the image versions in `docker-compose.yml`. Review the [upstream update guide](https://supabase.com/docs/guides/self-hosting/updating) for breaking changes relevant to the services listed above.
 
 ## Community & Support
 
@@ -93,4 +67,4 @@ See the [main installation guide](https://supabase.com/docs/guides/self-hosting/
 
 ## License
 
-This repository is licensed under the Apache 2.0 License. See the main [Supabase repository](https://github.com/supabase/supabase) for details.
+The Docker Compose setup is based on the [upstream Supabase configuration](https://github.com/supabase/supabase/tree/master/docker). See the [Supabase repository](https://github.com/supabase/supabase) for its license information.
