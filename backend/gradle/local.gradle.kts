@@ -155,6 +155,7 @@ tasks.register("prepareLocal") {
             "SPRING_PROFILES_ACTIVE" to "lokal,supabase-db",
             "SUPABASE_APP_DB_PASSWORD" to supabaseDbPasswort,
             "SUPABASE_PUBLIC_URL" to supabaseUrl,
+            "SUPABASE_PUBLISHABLE_KEY" to konfigurationswert(gateway, "SUPABASE_PUBLISHABLE_KEY"),
             "SUPABASE_SECRET_KEY" to konfigurationswert(gateway, "SUPABASE_SECRET_KEY"),
             "SUPABASE_ISSUER_URI" to konfigurationswert(auth, "GOTRUE_JWT_ISSUER"),
             "SUPABASE_JWKS_URI" to jwksUrl,

@@ -21,4 +21,6 @@ interface BenutzerRepository {
     fun findeNachId(benutzerId: UUID): Benutzer?
 
     fun findeNachSupabaseUserId(supabaseUserId: UUID): Benutzer?
+
+    fun findeNachKennung(kennung: String): Benutzer?
 }

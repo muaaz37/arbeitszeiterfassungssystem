@@ -30,4 +30,7 @@ interface SpringDataBenutzerJpaRepository : JpaRepository<BenutzerJpaEntity, UUI
 
     @EntityGraph(attributePaths = ["rollen"])
     fun findBySupabaseUserId(supabaseUserId: UUID): BenutzerJpaEntity?
+
+    @EntityGraph(attributePaths = ["rollen"])
+    fun findByKennung(kennung: String): BenutzerJpaEntity?
 }

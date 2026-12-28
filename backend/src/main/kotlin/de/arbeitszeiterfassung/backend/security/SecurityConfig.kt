@@ -52,6 +52,7 @@ class SecurityConfig(private val berechtigungsService: BenutzerBerechtigungsServ
             csrf { disable() }
             authorizeHttpRequests {
                 authorize(HttpMethod.GET, "/actuator/health", permitAll)
+                authorize(HttpMethod.POST, "/api/v1/auth/login", permitAll)
                 authorize(verwaltung, kontozugriff(BENUTZER_VERWALTEN))
                 authorize(anyRequest, kontozugriff())
             }

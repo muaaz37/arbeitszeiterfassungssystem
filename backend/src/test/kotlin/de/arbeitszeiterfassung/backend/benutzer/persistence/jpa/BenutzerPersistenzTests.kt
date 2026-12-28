@@ -46,6 +46,7 @@ class BenutzerPersistenzTests @Autowired constructor(
 
         assertEquals(benutzer, gespeichert)
         assertEquals(benutzer, benutzerRepository.findeNachId(benutzer.id))
+        assertEquals(benutzer, benutzerRepository.findeNachKennung(benutzer.kennung))
         assertEquals(benutzer, benutzerRepository.findeNachSupabaseUserId(requireNotNull(benutzer.supabaseUserId)))
         assertEquals(setOf("MITARBEITER", "VORGESETZTER"), gespeichert.rollen.map { it.bezeichnung }.toSet())
     }

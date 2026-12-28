@@ -71,6 +71,11 @@ class JpaBenutzerAdapter(
             ?.toDomain()
     }
 
+    @Transactional(readOnly = true)
+    override fun findeNachKennung(kennung: String): Benutzer? {
+        return benutzerJpaRepository.findByKennung(kennung)?.toDomain()
+    }
+
     private fun BenutzerJpaEntity.toDomain(): Benutzer {
         return Benutzer(
             id = id,
