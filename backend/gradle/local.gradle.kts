@@ -91,6 +91,38 @@ fun warteAufSupabase(jwksUrl: String) {
     throw GradleException("Supabase Auth liefert noch keinen öffentlichen Signierschlüssel.")
 }
 
+fun starteLokalenProzess(
+    name: String,
+    befehl: List<String>,
+    verzeichnis: File,
+    umgebung: Map<String, String> = emptyMap()
+): Process {
+    val prozess = try {
+        ProcessBuilder(befehl)
+            .directory(verzeichnis)
+            .redirectErrorStream(true)
+            .apply { environment().putAll(umgebung) }
+            .start()
+    } catch (fehler: java.io.IOException) {
+        throw GradleException("$name konnte nicht gestartet werden.", fehler)
+    }
+
+    prozess.outputStream.close()
+    kotlin.concurrent.thread(name = "$name-Ausgabe", isDaemon = true) {
+        prozess.inputStream.bufferedReader().useLines { zeilen ->
+            zeilen.forEach { logger.lifecycle("[$name] $it") }
+        }
+    }
+
+    return prozess
+}
+
+fun stoppeLokalenProzess(prozess: Process) {
+    val kinder = prozess.descendants().use { it.toList() }
+    kinder.asReversed().forEach { it.destroy() }
+    prozess.destroy()
+}
+
 tasks.register("prepareLocal") {
     group = "application"
     description = "Startet Supabase und Mailpit."
@@ -135,17 +167,62 @@ tasks.register("prepareLocal") {
     }
 }
 
-tasks.register<JavaExec>("startLocal") {
+tasks.register("startLocal") {
     group = "application"
-    description = "Startet die lokale Infrastruktur und das Spring-Boot-Backend."
+    description = "Startet Supabase, Mailpit, das Backend und das Frontend."
     dependsOn("classes", "prepareLocal")
-    classpath = project.extensions.getByType<SourceSetContainer>()["main"].runtimeClasspath
-    mainClass.set("de.arbeitszeiterfassung.backend.BackendApplicationKt")
-    javaLauncher.set(project.extensions.getByType<JavaToolchainService>().launcherFor {
+
+    val java = project.extensions.getByType<JavaToolchainService>().launcherFor {
         languageVersion.set(JavaLanguageVersion.of(21))
-    })
-    standardInput = System.`in`
-    doFirst { environment(localStartupEnvironment) }
+    }
+    val runtimeClasspath =
+        project.extensions.getByType<SourceSetContainer>()["main"].runtimeClasspath
+
+    doLast {
+        val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+        val npmStart = if (windows) {
+            listOf("cmd.exe", "/d", "/c", "npm.cmd", "start")
+        } else {
+            listOf("npm", "start")
+        }
+
+        val backend = starteLokalenProzess(
+            "Backend",
+            listOf(
+                java.get().executablePath.asFile.absolutePath,
+                "-cp",
+                runtimeClasspath.asPath,
+                "de.arbeitszeiterfassung.backend.BackendApplicationKt"
+            ),
+            projectDir,
+            localStartupEnvironment
+        )
+
+        try {
+            val frontend = starteLokalenProzess(
+                "Frontend",
+                npmStart,
+                repositoryDirectory.resolve("frontend"),
+                mapOf("NG_CLI_ANALYTICS" to "false")
+            )
+
+            try {
+                while (backend.isAlive && frontend.isAlive) {
+                    Thread.sleep(500)
+                }
+
+                val (name, beendeterProzess) =
+                    if (backend.isAlive) "Frontend" to frontend else "Backend" to backend
+                val exitCode = beendeterProzess.exitValue()
+
+                throw GradleException("$name wurde beendet (Exit-Code $exitCode).")
+            } finally {
+                stoppeLokalenProzess(frontend)
+            }
+        } finally {
+            stoppeLokalenProzess(backend)
+        }
+    }
 }
 
 tasks.register("logsLocal") {
