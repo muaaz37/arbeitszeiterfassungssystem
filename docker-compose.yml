@@ -1,25 +1,3 @@
 include:
   - path: ./supabase/docker-compose.yml
     env_file: ./supabase/.env
-
-services:
-  app-db:
-    image: postgres:16.16-alpine
-    environment:
-      POSTGRES_DB: ${APP_DB_NAME:-arbeitszeiterfassung}
-      POSTGRES_USER: ${APP_DB_USER:-arbeitszeiterfassung}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
-    ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - app-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
-      interval: 2s
-      timeout: 3s
-      retries: 30
-    profiles:
-      - legacy
-
-volumes:
-  app-db-data:
