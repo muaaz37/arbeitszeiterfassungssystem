@@ -98,6 +98,7 @@ class BenutzeranlageTests @Autowired constructor(
     fun `Validierung und Autorisierung erfolgen vor der Identitaetsanlage`() {
         val admin = admin()
         for (body in listOf("{}", anfrage("   ", ZWEITER), anfrage("test", "keine-uuid"),
+            """{"kennung":"test@intern","email":"test@example.test","mitarbeiterId":"$ZWEITER"}""",
             anfrage("test", ZWEITER).replace("test@example.test", "ungueltig"),
             anfrage("test", UUID.randomUUID().toString()))) {
             post(admin, body).andExpect {
