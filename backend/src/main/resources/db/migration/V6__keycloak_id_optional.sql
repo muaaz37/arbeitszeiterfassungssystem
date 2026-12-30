@@ -1,0 +1,2 @@
+ALTER TABLE benutzer
+  ALTER COLUMN keycloak_id DROP NOT NULL;

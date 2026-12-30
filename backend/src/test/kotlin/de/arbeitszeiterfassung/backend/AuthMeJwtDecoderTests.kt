@@ -2,10 +2,11 @@ package de.arbeitszeiterfassung.backend
 
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
-import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.crypto.ECDSASigner
+import com.nimbusds.jose.jwk.Curve
+import com.nimbusds.jose.jwk.ECKey
 import com.nimbusds.jose.jwk.JWKSet
-import com.nimbusds.jose.jwk.RSAKey
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
@@ -24,8 +25,9 @@ import org.springframework.test.web.servlet.get
 import java.net.InetSocketAddress
 import java.time.Instant
 import java.util.Date
+import java.util.UUID
 
-@SpringBootTest(properties = ["KEYCLOAK_AUDIENCE=arbeitszeiterfassung-api"])
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgreSqlTestConfiguration::class)
 class AuthMeJwtDecoderTests @Autowired constructor(
@@ -33,7 +35,7 @@ class AuthMeJwtDecoderTests @Autowired constructor(
     private val benutzerRepository: BenutzerRepository
 ) {
     companion object {
-        private val key = RSAKeyGenerator(2048).keyID("test-key").generate()
+        private val key = ECKeyGenerator(Curve.P_256).keyID("test-key").generate()
         private val issuerServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/keys") { exchange ->
                 val body = JWKSet(key.toPublicJWK()).toString().toByteArray()
@@ -48,7 +50,7 @@ class AuthMeJwtDecoderTests @Autowired constructor(
         @JvmStatic
         @DynamicPropertySource
         fun configureIssuer(registry: DynamicPropertyRegistry) {
-            registry.add("KEYCLOAK_ISSUER_URI") { issuer }
+            registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri") { issuer }
             registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { "$issuer/keys" }
         }
 
@@ -61,23 +63,30 @@ class AuthMeJwtDecoderTests @Autowired constructor(
 
     private fun signedToken(
         issuedAt: Instant,
-        expiresAt: Instant,
-        subject: String = "konto-1",
-        audience: String = "arbeitszeiterfassung-api",
+        expiresAt: Instant?,
+        subject: String = UUID.randomUUID().toString(),
+        audience: String = "authenticated",
         tokenIssuer: String = issuer,
-        signingKey: RSAKey = key
+        signingKey: ECKey = key,
+        role: String = "authenticated",
+        sessionId: String? = UUID.randomUUID().toString(),
+        anonymous: Boolean? = false
     ): String {
         val claims = JWTClaimsSet.Builder()
             .issuer(tokenIssuer)
             .audience(audience)
             .subject(subject)
-            .claim("preferred_username", "test-user")
+            .claim("role", role)
             .issueTime(Date.from(issuedAt))
-            .expirationTime(Date.from(expiresAt))
+            .apply {
+                if (sessionId != null) claim("session_id", sessionId)
+                if (anonymous != null) claim("is_anonymous", anonymous)
+                if (expiresAt != null) expirationTime(Date.from(expiresAt))
+            }
             .build()
-        val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
+        val header = JWSHeader.Builder(JWSAlgorithm.ES256).keyID(key.keyID).build()
         val token = SignedJWT(header, claims)
-        token.sign(RSASSASigner(signingKey))
+        token.sign(ECDSASigner(signingKey))
         return token.serialize()
     }
 
@@ -85,13 +94,13 @@ class AuthMeJwtDecoderTests @Autowired constructor(
     fun `Deaktivierung sperrt beim naechsten Aufruf dasselbe gueltige Zugriffstoken`() {
         val konto = benutzerRepository.speichereAktivesTestkonto()
         val now = Instant.now()
-        val token = signedToken(now.minusSeconds(600), now.plusSeconds(300), subject = konto.keycloakId)
+        val token = signedToken(now.minusSeconds(600), now.plusSeconds(300), subject = konto.supabaseSubject)
         mockMvc.get("/api/v1/auth/me") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
         }.andExpect {
             status { isOk() }
-            jsonPath("$.subject") { value(konto.keycloakId) }
-            jsonPath("$.username") { value("test-user") }
+            jsonPath("$.subject") { value(konto.supabaseSubject) }
+            jsonPath("$.username") { value(konto.kennung) }
         }
 
         benutzerRepository.speichere(konto.copy(aktiv = false))
@@ -149,7 +158,7 @@ class AuthMeJwtDecoderTests @Autowired constructor(
         val token = signedToken(
             issuedAt = now.minusSeconds(600),
             expiresAt = now.plusSeconds(300),
-            signingKey = RSAKeyGenerator(2048).generate()
+            signingKey = ECKeyGenerator(Curve.P_256).generate()
         )
         mockMvc.get("/api/v1/auth/me") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
@@ -176,6 +185,35 @@ class AuthMeJwtDecoderTests @Autowired constructor(
             header(HttpHeaders.AUTHORIZATION, "Bearer kein-jwt")
         }.andExpect {
             status { isUnauthorized() }
+        }
+    }
+
+    @Test
+    fun `Decoder weist ungueltige Supabase Sitzungsclaims ab`() {
+        val konto = benutzerRepository.speichereAktivesTestkonto()
+        val jetzt = Instant.now()
+        val ausgestellt = jetzt.minusSeconds(60)
+        val ablauf = jetzt.plusSeconds(300)
+        val subject = konto.supabaseSubject
+
+        val tokens = mapOf(
+            "ungültiges Subject" to signedToken(ausgestellt, ablauf, subject = "1-1-1-1-1"),
+            "fehlende Ablaufzeit" to signedToken(ausgestellt, null, subject),
+            "fehlende Sitzungs-ID" to signedToken(ausgestellt, ablauf, subject, sessionId = null),
+            "ungültige Sitzungs-ID" to signedToken(ausgestellt, ablauf, subject, sessionId = "ungueltig"),
+            "technische Rolle" to signedToken(ausgestellt, ablauf, subject, role = "service_role"),
+            "anonyme Sitzung" to signedToken(ausgestellt, ablauf, subject, anonymous = true),
+            "fehlender Anonymitätsclaim" to signedToken(ausgestellt, ablauf, subject, anonymous = null)
+        )
+
+        for ((fall, token) in tokens) {
+            org.junit.jupiter.api.Assertions.assertEquals(
+                401,
+                mockMvc.get("/api/v1/auth/me") {
+                    header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+                }.andReturn().response.status,
+                fall
+            )
         }
     }
 }

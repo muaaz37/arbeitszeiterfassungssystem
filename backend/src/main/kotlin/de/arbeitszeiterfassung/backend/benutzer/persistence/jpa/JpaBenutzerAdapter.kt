@@ -13,7 +13,8 @@ class JpaBenutzerAdapter(
     private val rolleJpaRepository: SpringDataRolleJpaRepository
 ) : BenutzerRepository {
 
-    override fun existiertKennung(kennung: String) = benutzerJpaRepository.existsByKennung(kennung)
+    override fun existiertKennung(kennung: String) =
+        benutzerJpaRepository.existsByKennung(kennung)
 
     override fun existiertMitarbeiterzuordnung(mitarbeiterId: UUID) =
         benutzerJpaRepository.existsByMitarbeiterId(mitarbeiterId)
@@ -44,9 +45,9 @@ class JpaBenutzerAdapter(
             kennung = benutzer.kennung,
             email = benutzer.email,
             aktiv = benutzer.aktiv,
-            keycloakId = benutzer.keycloakId,
             mitarbeiterId = benutzer.mitarbeiterId,
-            rollen = rollen.toMutableSet()
+            rollen = rollen.toMutableSet(),
+            supabaseUserId = benutzer.supabaseUserId
         )
 
         return benutzerJpaRepository.save(entity).toDomain()
@@ -54,7 +55,8 @@ class JpaBenutzerAdapter(
 
     @Transactional(readOnly = true)
     override fun findeAlle(): List<Benutzer> =
-        benutzerJpaRepository.findAllByOrderByKennungAsc().map { it.toDomain() }
+        benutzerJpaRepository.findAllByOrderByKennungAsc()
+            .map { it.toDomain() }
 
     @Transactional(readOnly = true)
     override fun findeNachId(benutzerId: UUID): Benutzer? {
@@ -64,9 +66,14 @@ class JpaBenutzerAdapter(
     }
 
     @Transactional(readOnly = true)
-    override fun findeNachKeycloakId(keycloakId: String): Benutzer? {
-        return benutzerJpaRepository.findByKeycloakId(keycloakId)
+    override fun findeNachSupabaseUserId(supabaseUserId: UUID): Benutzer? {
+        return benutzerJpaRepository.findBySupabaseUserId(supabaseUserId)
             ?.toDomain()
+    }
+
+    @Transactional(readOnly = true)
+    override fun findeNachKennung(kennung: String): Benutzer? {
+        return benutzerJpaRepository.findByKennung(kennung)?.toDomain()
     }
 
     private fun BenutzerJpaEntity.toDomain(): Benutzer {
@@ -75,14 +82,14 @@ class JpaBenutzerAdapter(
             kennung = kennung,
             email = email,
             aktiv = aktiv,
-            keycloakId = keycloakId,
             mitarbeiterId = mitarbeiterId,
             rollen = rollen.map { rolle ->
                 Rolle(
                     id = rolle.id,
                     bezeichnung = rolle.bezeichnung
                 )
-            }.toSet()
+            }.toSet(),
+            supabaseUserId = supabaseUserId
         )
     }
 }

@@ -1,20 +1,22 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authGuard } from './auth-guard';
 import { AuthService } from './auth-service';
 
 describe('authGuard', () => {
-  const auth = {
-    isAuthenticated: vi.fn(),
-    login: vi.fn().mockResolvedValue(undefined),
-  };
+  const auth = { isAuthenticated: vi.fn() };
 
   beforeEach(() => {
-    auth.login.mockClear();
-
+    auth.isAuthenticated.mockReset();
     TestBed.configureTestingModule({
-      providers: [{ provide: AuthService, useValue: auth }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
     });
   });
 
@@ -31,13 +33,14 @@ describe('authGuard', () => {
     auth.isAuthenticated.mockReturnValue(true);
 
     expect(await runGuard()).toBe(true);
-    expect(auth.login).not.toHaveBeenCalled();
   });
 
-  it('startet für anonyme Benutzer den Keycloak-Login', async () => {
+  it('leitet anonyme Benutzer zur Angular-Anmeldung', async () => {
     auth.isAuthenticated.mockReturnValue(false);
 
-    expect(await runGuard()).toBe(false);
-    expect(auth.login).toHaveBeenCalledOnce();
+    const ziel = await runGuard();
+
+    expect(ziel).toBeInstanceOf(UrlTree);
+    expect(TestBed.inject(Router).serializeUrl(ziel as UrlTree)).toBe('/');
   });
 });

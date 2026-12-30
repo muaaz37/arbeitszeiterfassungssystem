@@ -52,7 +52,7 @@
                   <input id="kennung" formControlName="kennung" required maxlength="255" />
 
                   @if (anlageForm.controls.kennung.touched && anlageForm.controls.kennung.invalid) {
-                    <p class="feldfehler" role="alert">Gib eine Benutzerkennung ein.</p>
+                    <p class="feldfehler" role="alert">Gib eine Benutzerkennung ohne @ ein.</p>
                   }
                 </div>
 
@@ -177,6 +177,16 @@
                       >
                         Bearbeiten
                       </button>
+                      @if (konto.aktiv) {
+                        <button
+                          class="button"
+                          type="button"
+                          (click)="sendeEinladung(konto)"
+                          [disabled]="speichert()"
+                        >
+                          Einladung senden
+                        </button>
+                      }
                       <button
                         class="button"
                         type="button"

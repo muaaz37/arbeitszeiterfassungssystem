@@ -1,17 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiAccessError } from '../../services/auth/api-access-error';
 import { AuthMeService } from '../../services/auth/auth-me-service';
 import { AuthService } from '../../services/auth/auth-service';
 import { PermissionsService } from '../../services/auth/permissions-service';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
-  const accountUrl =
-    'http://localhost:8081/realms/arbeitszeiterfassung/account/';
-
-  function erstelleDashboard(angemeldet: boolean) {
+  function erstelleDashboard(angemeldet: boolean, sitzungsfehler = false) {
     const logout = vi.fn().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
@@ -22,14 +20,15 @@ describe('Dashboard', () => {
           provide: AuthService,
           useValue: {
             isAuthenticated: () => angemeldet,
-            getAccountUrl: () => accountUrl,
             logout,
           },
         },
         {
           provide: AuthMeService,
           useValue: {
-            getMe: () => of({ subject: 'test-id', username: 'test-user' }),
+            getMe: () => sitzungsfehler
+              ? throwError(() => new ApiAccessError('session'))
+              : of({ subject: 'test-id', username: 'test-user' }),
           },
         },
         {
@@ -41,29 +40,31 @@ describe('Dashboard', () => {
       ],
     });
 
+    const navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
-    return { fixture, host, logout };
+    return { fixture, host, logout, navigation };
   }
 
-  it('verlinkt für angemeldete Benutzer die Keycloak-Kontoverwaltung', () => {
-    const { host } = erstelleDashboard(true);
-    const link = host.querySelector<HTMLAnchorElement>('a');
+  it('verlinkt bei abgelaufener Sitzung die Angular-Anmeldung', () => {
+    const { host } = erstelleDashboard(false, true);
+    const link = host.querySelector<HTMLAnchorElement>('.anmeldebutton');
 
-    expect(link?.textContent?.trim()).toBe('Passwort ändern');
-    expect(link?.href).toBe(accountUrl);
-    expect(link?.target).toBe('_blank');
+    expect(link?.textContent?.trim()).toBe('Erneut anmelden');
+    expect(link?.getAttribute('href')).toBe('/');
   });
 
-  it('blendet den Link zur Passwortänderung ohne Anmeldung aus', () => {
-    const { host } = erstelleDashboard(false);
-    expect(host.textContent).not.toContain('Passwort ändern');
+  it('zeigt die gespeicherte Kennung bei aktiver Sitzung', () => {
+    const { host } = erstelleDashboard(true);
+
+    expect(host.querySelector('.kontodaten dd')?.textContent?.trim()).toBe('test-user');
+    expect(host.querySelector('.anmeldebutton')).toBeNull();
   });
 
   it('ruft beim Klick auf Abmelden den AuthService auf', async () => {
-    const { fixture, host, logout } = erstelleDashboard(true);
+    const { fixture, host, logout, navigation } = erstelleDashboard(true);
     const button = Array.from(host.querySelectorAll('button'))
       .find((element) => element.textContent?.trim() === 'Abmelden');
 
@@ -72,5 +73,6 @@ describe('Dashboard', () => {
 
     await fixture.whenStable();
     expect(logout).toHaveBeenCalledOnce();
+    expect(navigation).toHaveBeenCalledExactlyOnceWith('/', { replaceUrl: true });
   });
 });

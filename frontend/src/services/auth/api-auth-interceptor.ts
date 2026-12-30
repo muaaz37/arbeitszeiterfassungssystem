@@ -3,13 +3,17 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, isDevMode } from '@angular/core';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { ApiAccessError } from './api-access-error';
-import { isOwnApiUrl } from './api-config';
+import { authLoginUrl, isOwnApiUrl } from './api-config';
 import { AuthService } from './auth-service';
 
 export const apiAuthInterceptor: HttpInterceptorFn = (request, next) => {
   const baseUrl = inject(DOCUMENT).baseURI;
 
   if (!isOwnApiUrl(request.url, baseUrl)) {
+    return next(request);
+  }
+
+  if (request.method === 'POST' && request.url === authLoginUrl) {
     return next(request);
   }
 

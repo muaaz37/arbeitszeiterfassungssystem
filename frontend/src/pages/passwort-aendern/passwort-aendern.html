@@ -1,0 +1,28 @@
+<main class="passwort-seite" aria-labelledby="passwort-titel">
+  <h1 id="passwort-titel">Passwort ändern</h1>
+
+  <form #formular (submit)="speichern($event, formular, aktuell.value, neu.value, wiederholt.value)">
+    <label for="passwort-aktuell">Aktuelles Passwort</label>
+    <input id="passwort-aktuell" #aktuell type="password" autocomplete="current-password" required />
+
+    <label for="passwort-neu">Neues Passwort</label>
+    <input id="passwort-neu" #neu type="password" autocomplete="new-password" required />
+
+    <label for="passwort-wiederholt">Neues Passwort wiederholen</label>
+    <input id="passwort-wiederholt" #wiederholt type="password" autocomplete="new-password" required />
+
+    <button type="submit" [disabled]="speichert()">
+      {{ speichert() ? 'Wird gespeichert …' : 'Passwort speichern' }}
+    </button>
+  </form>
+
+  @if (fehler()) {
+    <p role="alert">{{ fehler() }}</p>
+  }
+
+  @if (gespeichert()) {
+    <p role="status">Dein Passwort wurde geändert.</p>
+  }
+
+  <a routerLink="/dashboard">Zurück zum Dashboard</a>
+</main>

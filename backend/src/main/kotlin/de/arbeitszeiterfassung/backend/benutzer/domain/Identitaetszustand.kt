@@ -1,7 +1,7 @@
 package de.arbeitszeiterfassung.backend.benutzer.domain
 
 data class Identitaetszustand(
-    val keycloakId: String,
+    val identitaetsId: String,
     val email: String?,
     val aktiv: Boolean,
 )

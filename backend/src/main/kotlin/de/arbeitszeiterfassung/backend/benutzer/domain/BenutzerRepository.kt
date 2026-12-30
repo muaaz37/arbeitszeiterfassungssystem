@@ -7,6 +7,7 @@ interface BenutzerRepository {
     fun speichere(benutzer: Benutzer): Benutzer
 
     fun existiertKennung(kennung: String): Boolean
+
     fun existiertMitarbeiterzuordnung(mitarbeiterId: UUID): Boolean
 
     fun aktualisiereStatus(benutzerId: UUID, aktiv: Boolean): Boolean
@@ -19,5 +20,7 @@ interface BenutzerRepository {
 
     fun findeNachId(benutzerId: UUID): Benutzer?
 
-    fun findeNachKeycloakId(keycloakId: String): Benutzer?
+    fun findeNachSupabaseUserId(supabaseUserId: UUID): Benutzer?
+
+    fun findeNachKennung(kennung: String): Benutzer?
 }

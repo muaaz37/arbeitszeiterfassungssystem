@@ -1,4 +1,7 @@
 package de.arbeitszeiterfassung.backend.auth
+
+import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerBerechtigungsService
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException
@@ -11,16 +14,21 @@ data class AuthMeResponse(
 )
 
 @RestController
-class AuthController {
-
+class AuthController(
+    private val berechtigungsService: BenutzerBerechtigungsService
+) {
     @GetMapping("/api/v1/auth/me")
     fun me(@AuthenticationPrincipal jwt: Jwt): AuthMeResponse {
         val subject = jwt.subject
-        val username = jwt.getClaimAsString("preferred_username")
+            ?: throw InvalidBearerTokenException("Subject fehlt")
 
-        if (subject.isNullOrBlank() || username.isNullOrBlank()) {
-            throw InvalidBearerTokenException("Erforderliche Benutzerkennung fehlt")
-        }
-        return AuthMeResponse(subject = subject, username = username)
+        val benutzer = berechtigungsService
+            .findeAktivenBenutzerFuerSubject(subject)
+            ?: throw AccessDeniedException("Kein aktives Anwendungskonto")
+
+        return AuthMeResponse(
+            subject = subject,
+            username = benutzer.kennung
+        )
     }
 }

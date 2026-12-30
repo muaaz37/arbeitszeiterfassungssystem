@@ -7,6 +7,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.IdentitaetsanbieterNichtE
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProvider
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import de.arbeitszeiterfassung.backend.supabaseSubject
 import org.springframework.jdbc.core.JdbcTemplate
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doThrow
@@ -43,7 +44,7 @@ class BenutzerstatusTests @Autowired constructor(
     }
 
     private fun patch(id: UUID, body: String, aufrufer: Benutzer?) = mvc.patch("/api/v1/benutzer/{id}/status", id) {
-        if (aufrufer != null) with(jwt().jwt { it.subject(aufrufer.keycloakId) })
+        if (aufrufer != null) with(jwt().jwt { it.subject(aufrufer.supabaseSubject) })
         contentType = MediaType.APPLICATION_JSON
         content = body
     }
@@ -55,16 +56,16 @@ class BenutzerstatusTests @Autowired constructor(
     fun `Statuswechsel erhaelt die Kontodaten und wirkt beim naechsten Zugriff`() {
         val admin = konto("ADMINISTRATION")
         val ziel = konto("MITARBEITER")
-        val token = jwt().jwt { it.subject(ziel.keycloakId) }
+        val token = jwt().jwt { it.subject(ziel.supabaseSubject) }
 
         patch(ziel.id, sperren, admin).andExpect { status { isNoContent() }; content { string("") } }
         assertEquals(ziel.copy(aktiv = false), konten.findeNachId(ziel.id))
-        verify(identitaeten).deaktiviereIdentitaet(ziel.keycloakId)
+        verify(identitaeten).deaktiviereIdentitaet(ziel.supabaseSubject)
         mvc.get("/api/v1/me/permissions") { with(token) }.andExpect { status { isForbidden() } }
 
         patch(ziel.id, freigeben, admin).andExpect { status { isNoContent() } }
         assertEquals(ziel, konten.findeNachId(ziel.id))
-        verify(identitaeten).aktiviereIdentitaet(ziel.keycloakId)
+        verify(identitaeten).aktiviereIdentitaet(ziel.supabaseSubject)
         mvc.get("/api/v1/me/permissions") { with(token) }.andExpect { status { isOk() } }
     }
 
@@ -80,18 +81,18 @@ class BenutzerstatusTests @Autowired constructor(
     }
 
     @Test
-    fun `Ein Keycloak-Fehler bei Sperre oder Freigabe laesst das Konto gesperrt`() {
+    fun `Ein Supabase-Fehler bei Sperre oder Freigabe laesst das Konto gesperrt`() {
         val admin = konto("ADMINISTRATION")
         val ziel = konto("MITARBEITER")
-        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).deaktiviereIdentitaet(ziel.keycloakId)
-        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).aktiviereIdentitaet(ziel.keycloakId)
+        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).deaktiviereIdentitaet(ziel.supabaseSubject)
+        doThrow(IdentitaetsanbieterNichtErreichbar()).`when`(identitaeten).aktiviereIdentitaet(ziel.supabaseSubject)
         for (body in listOf(sperren, freigeben)) {
             patch(ziel.id, body, admin).andExpect { status { isBadGateway() } }
             assertEquals(ziel.copy(aktiv = false), konten.findeNachId(ziel.id))
-            mvc.get("/api/v1/me/permissions") { with(jwt().jwt { it.subject(ziel.keycloakId) }) }
+            mvc.get("/api/v1/me/permissions") { with(jwt().jwt { it.subject(ziel.supabaseSubject) }) }
                 .andExpect { status { isForbidden() } }
         }
-        assertEquals(listOf("KEYCLOAK_STATUS_ABGLEICH_FEHLGESCHLAGEN"),
+        assertEquals(listOf("IDENTITAETSSTATUS_ABGLEICH_FEHLGESCHLAGEN"),
             sql.queryForList("select aktion from protokolleintrag where objekt_id=?", String::class.java, ziel.id.toString()))
     }
 

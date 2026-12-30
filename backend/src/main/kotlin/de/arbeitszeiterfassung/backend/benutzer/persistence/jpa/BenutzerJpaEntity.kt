@@ -26,9 +26,6 @@ class BenutzerJpaEntity(
     @Column(name = "aktiv", nullable = false)
     var aktiv: Boolean,
 
-    @Column(name = "keycloak_id", nullable = false, unique = true, length = 255)
-    var keycloakId: String,
-
     @Column(name = "mitarbeiter_id", nullable = false, unique = true)
     var mitarbeiterId: UUID,
 
@@ -38,5 +35,8 @@ class BenutzerJpaEntity(
         joinColumns = [JoinColumn(name = "benutzer_id")],
         inverseJoinColumns = [JoinColumn(name = "rolle_id")]
     )
-    var rollen: MutableSet<RolleJpaEntity> = mutableSetOf()
+    var rollen: MutableSet<RolleJpaEntity> = mutableSetOf(),
+
+    @Column(name = "supabase_user_id", unique = true)
+    var supabaseUserId: UUID? = null
 )

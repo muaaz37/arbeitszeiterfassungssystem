@@ -46,7 +46,8 @@ class BenutzerPersistenzTests @Autowired constructor(
 
         assertEquals(benutzer, gespeichert)
         assertEquals(benutzer, benutzerRepository.findeNachId(benutzer.id))
-        assertEquals(benutzer, benutzerRepository.findeNachKeycloakId(benutzer.keycloakId))
+        assertEquals(benutzer, benutzerRepository.findeNachKennung(benutzer.kennung))
+        assertEquals(benutzer, benutzerRepository.findeNachSupabaseUserId(requireNotNull(benutzer.supabaseUserId)))
         assertEquals(setOf("MITARBEITER", "VORGESETZTER"), gespeichert.rollen.map { it.bezeichnung }.toSet())
     }
 
@@ -65,17 +66,17 @@ class BenutzerPersistenzTests @Autowired constructor(
     }
 
     @Test
-    fun `Doppelte Keycloak-ID wird abgewiesen`() {
+    fun `Doppelte Supabase-ID wird abgewiesen`() {
         val vorhanden = neuerBenutzer()
         benutzerRepository.speichere(vorhanden)
-        val doppelt = neuerBenutzer().copy(keycloakId = vorhanden.keycloakId)
+        val doppelt = neuerBenutzer().copy(supabaseUserId = vorhanden.supabaseUserId)
 
         assertFailsWith<DataIntegrityViolationException> {
             benutzerRepository.speichere(doppelt)
         }
 
         assertNull(benutzerRepository.findeNachId(doppelt.id))
-        assertEquals(vorhanden, benutzerRepository.findeNachKeycloakId(vorhanden.keycloakId))
+        assertEquals(vorhanden, benutzerRepository.findeNachSupabaseUserId(requireNotNull(vorhanden.supabaseUserId)))
     }
 
     @Test
@@ -119,13 +120,13 @@ class BenutzerPersistenzTests @Autowired constructor(
         benutzerRepository.speichere(deaktiviert)
 
         assertEquals(deaktiviert, benutzerRepository.findeNachId(benutzer.id))
-        assertEquals(deaktiviert, benutzerRepository.findeNachKeycloakId(benutzer.keycloakId))
+        assertEquals(deaktiviert, benutzerRepository.findeNachSupabaseUserId(requireNotNull(benutzer.supabaseUserId)))
     }
 
     @Test
     fun `Suche nach unbekannten Kennungen liefert null`() {
         assertNull(benutzerRepository.findeNachId(UUID.randomUUID()))
-        assertNull(benutzerRepository.findeNachKeycloakId(UUID.randomUUID().toString()))
+        assertNull(benutzerRepository.findeNachSupabaseUserId(UUID.randomUUID()))
         assertNull(rollenRepository.findeNachId(UUID.randomUUID()))
     }
 
@@ -152,9 +153,9 @@ class BenutzerPersistenzTests @Autowired constructor(
             kennung = "test-$id",
             email = "$id@example.test",
             aktiv = true,
-            keycloakId = UUID.randomUUID().toString(),
             mitarbeiterId = UUID.randomUUID(),
-            rollen = rollen
+            rollen = rollen,
+            supabaseUserId = UUID.randomUUID()
         )
     }
 }

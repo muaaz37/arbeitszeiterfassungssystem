@@ -2,12 +2,15 @@ package de.arbeitszeiterfassung.backend.benutzer.api
 
 import de.arbeitszeiterfassung.backend.benutzer.application.AdminDeaktivierungGesperrt
 import de.arbeitszeiterfassung.backend.benutzer.application.StatusAbgleichErforderlich
+import de.arbeitszeiterfassung.backend.benutzer.application.SupabaseZuordnungFehlt
 import de.arbeitszeiterfassung.backend.benutzer.application.AnlageAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.BenutzerNichtGefunden
+import de.arbeitszeiterfassung.backend.benutzer.application.EinladungsversandFehlgeschlagen
 import de.arbeitszeiterfassung.backend.benutzer.application.EmailAbgleichErforderlich
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterBereitsZugeordnet
 import de.arbeitszeiterfassung.backend.benutzer.application.MitarbeiterUnbekannt
 import de.arbeitszeiterfassung.backend.benutzer.domain.BenutzerkennungBereitsVergeben
+import de.arbeitszeiterfassung.backend.benutzer.domain.EinladungNichtMoeglich
 import de.arbeitszeiterfassung.backend.benutzer.domain.EmailBereitsVergeben
 import de.arbeitszeiterfassung.backend.benutzer.domain.Identitaetskonflikt
 import de.arbeitszeiterfassung.backend.benutzer.domain.IdentityProviderFehler
@@ -45,12 +48,20 @@ class BenutzerFehlerHandler {
     @ExceptionHandler(MitarbeiterBereitsZugeordnet::class)
     fun zugeordnet(e: MitarbeiterBereitsZugeordnet) = antwort(HttpStatus.CONFLICT, "MITARBEITER_ZUGEORDNET", e.message!!)
 
+    @ExceptionHandler(SupabaseZuordnungFehlt::class)
+    fun supabaseZuordnungFehlt(e: SupabaseZuordnungFehlt) =
+        antwort(HttpStatus.CONFLICT, "SUPABASE_ZUORDNUNG_FEHLT", e.message!!)
+
     @ExceptionHandler(IdentityProviderFehler::class)
     fun identitaetsfehler(e: IdentityProviderFehler) = when (e) {
         is BenutzerkennungBereitsVergeben -> antwort(HttpStatus.CONFLICT, "KENNUNG_VERGEBEN", e.message!!)
         is EmailBereitsVergeben -> antwort(HttpStatus.CONFLICT, "EMAIL_VERGEBEN", e.message!!)
         is Identitaetskonflikt -> antwort(HttpStatus.CONFLICT, "IDENTITAETSKONFLIKT", e.message!!)
-        else -> antwort(HttpStatus.BAD_GATEWAY, "IDENTITAETSANBIETER_FEHLER", "Keycloak hat den Vorgang nicht bestätigt.")
+        is EinladungNichtMoeglich ->
+            antwort(HttpStatus.CONFLICT, "EINLADUNG_NICHT_MOEGLICH", e.message!!)
+        is EinladungsversandFehlgeschlagen ->
+            antwort(HttpStatus.BAD_GATEWAY, "EINLADUNGSVERSAND_FEHLGESCHLAGEN", e.message!!)
+        else -> antwort(HttpStatus.BAD_GATEWAY, "IDENTITAETSANBIETER_FEHLER", "Der Identitätsanbieter hat den Vorgang nicht bestätigt.")
     }
 
     @ExceptionHandler(AnlageAbgleichErforderlich::class)

@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ApiAccessError } from '../../services/auth/api-access-error';
 import { AuthMeService } from '../../services/auth/auth-me-service';
 import { AuthService } from '../../services/auth/auth-service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PermissionsService } from '../../services/auth/permissions-service';
 
@@ -15,6 +15,7 @@ import { PermissionsService } from '../../services/auth/permissions-service';
 })
 export class Dashboard {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly authMe = inject(AuthMeService);
 
   protected readonly username = signal('');
@@ -60,24 +61,11 @@ export class Dashboard {
 
     try {
       await this.auth.logout();
+      await this.router.navigateByUrl('/', { replaceUrl: true });
     } catch {
       this.abmeldungFehlgeschlagen.set(true);
+    } finally {
       this.abmeldungLaeuft.set(false);
     }
-  }
-
-  protected async login(): Promise<void> {
-    try {
-      await this.auth.login(true);
-    } catch {
-      this.problem.set({
-        message: 'Die Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.',
-        showLogin: true,
-      });
-    }
-  }
-
-  protected getAccountUrl(): string {
-    return this.auth.getAccountUrl();
   }
 }

@@ -4,6 +4,9 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.Benutzer
 import de.arbeitszeiterfassung.backend.benutzer.domain.BenutzerRepository
 import java.util.UUID
 
+internal val Benutzer.supabaseSubject: String
+    get() = requireNotNull(supabaseUserId).toString()
+
 internal fun BenutzerRepository.speichereAktivesTestkonto(): Benutzer {
     val subject = UUID.randomUUID().toString()
     return speichere(Benutzer(
@@ -11,8 +14,8 @@ internal fun BenutzerRepository.speichereAktivesTestkonto(): Benutzer {
         kennung = "test-$subject",
         email = "$subject@example.test",
         aktiv = true,
-        keycloakId = subject,
         mitarbeiterId = UUID.randomUUID(),
-        rollen = emptySet()
+        rollen = emptySet(),
+        supabaseUserId = UUID.randomUUID()
     ))
 }

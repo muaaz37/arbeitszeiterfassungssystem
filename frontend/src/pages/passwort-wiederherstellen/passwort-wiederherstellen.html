@@ -1,0 +1,41 @@
+<main class="passwort-seite" aria-labelledby="recovery-titel">
+  <h1 id="recovery-titel">
+    {{ einladung ? 'Erstes Passwort festlegen' : (rueckkehr ? 'Neues Passwort setzen' : 'Passwort vergessen?') }}
+  </h1>
+
+  @if (fehler()) {
+    <p role="alert">{{ fehler() }}</p>
+  }
+
+  @if (rueckkehr) {
+    @if (gespeichert()) {
+      <p role="status">Dein Passwort wurde geändert. Melde dich mit dem neuen Passwort an.</p>
+    } @else if (linkGueltig()) {
+      <form #formular (submit)="speichern($event, formular, passwort.value, wiederholt.value)">
+        <label for="recovery-passwort">Neues Passwort</label>
+        <input id="recovery-passwort" #passwort type="password" autocomplete="new-password" required />
+
+        <label for="recovery-wiederholt">Neues Passwort wiederholen</label>
+        <input id="recovery-wiederholt" #wiederholt type="password" autocomplete="new-password" required />
+
+        <button type="submit" [disabled]="arbeitet()">Passwort speichern</button>
+      </form>
+    } @else if (arbeitet()) {
+      <p role="status">Der Link wird geprüft …</p>
+    } @else if (!einladung) {
+      <p><a routerLink="/passwort-vergessen">Neuen Link anfordern</a></p>
+    }
+  } @else if (gesendet()) {
+    <p role="status">
+      Wenn zu dieser E-Mail-Adresse ein Konto existiert, erhältst du einen Link zum Zurücksetzen.
+    </p>
+  } @else {
+    <form (submit)="anfordern($event, email.value)">
+      <label for="recovery-email">E-Mail-Adresse</label>
+      <input id="recovery-email" #email type="email" autocomplete="email" required />
+      <button type="submit" [disabled]="arbeitet()">Link anfordern</button>
+    </form>
+  }
+
+  <a routerLink="/">Zurück zur Anmeldung</a>
+</main>

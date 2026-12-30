@@ -55,9 +55,7 @@
         <p class="fehlermeldung" role="alert">{{ error.message }}</p>
 
         @if (error.showLogin) {
-          <button class="anmeldebutton" type="button" (click)="login()">
-            Erneut anmelden
-          </button>
+          <a class="anmeldebutton" routerLink="/">Erneut anmelden</a>
         }
       } @else if (username(); as name) {
         <dl class="kontodaten">
@@ -69,14 +67,7 @@
       }
 
       @if (!abmeldungLaeuft() && kannAbmelden()) {
-        <a
-          class="kontoaktion"
-          [href]="getAccountUrl()"
-          target="_blank"
-          rel="noopener"
-        >
-          Passwort ändern
-        </a>
+        <a class="kontoaktion" routerLink="/konto/passwort">Passwort ändern</a>
       }
     </section>
   </main>

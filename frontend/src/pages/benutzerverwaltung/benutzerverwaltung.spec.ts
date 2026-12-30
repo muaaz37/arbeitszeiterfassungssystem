@@ -27,6 +27,15 @@ describe('Benutzerverwaltung', () => {
     rollen: ['MITARBEITER'],
   };
 
+  const neuesKonto: Benutzer = {
+    id: 'konto-3',
+    kennung: 'neuer-benutzer',
+    email: 'neu@example.test',
+    aktiv: true,
+    mitarbeiterId: freieMitarbeiterId,
+    rollen: ['MITARBEITER'],
+  };
+
   const api = {
     liste: vi.fn(),
     anlegen: vi.fn(),
@@ -104,19 +113,8 @@ describe('Benutzerverwaltung', () => {
   });
 
   it('lädt nach erfolgreicher Anlage die aktualisierte Benutzerliste', () => {
-    api.anlegen.mockReturnValue(of({ id: 'konto-3' }));
-    api.liste.mockReturnValue(of([
-      aktivesKonto,
-      deaktiviertesKonto,
-      {
-        id: 'konto-3',
-        kennung: 'neuer-benutzer',
-        email: 'neu@example.test',
-        aktiv: true,
-        mitarbeiterId: freieMitarbeiterId,
-        rollen: ['MITARBEITER'],
-      },
-    ]));
+    api.anlegen.mockReturnValue(of({ id: neuesKonto.id, einladungVersendet: true }));
+    api.liste.mockReturnValue(of([aktivesKonto, deaktiviertesKonto, neuesKonto]));
 
     oeffneAnlage();
     fuelleAnlageAus('neu@example.test');
@@ -129,7 +127,27 @@ describe('Benutzerverwaltung', () => {
     });
     expect(api.liste).toHaveBeenCalledTimes(2);
     expect(host.querySelector('tbody')?.textContent).toContain('neuer-benutzer');
-    expect(host.textContent).toContain('Das Benutzerkonto wurde angelegt.');
+    expect(host.textContent).toContain('Das Benutzerkonto wurde angelegt und die Einladung versendet.');
+  });
+
+  it('zeigt bei erfolgreicher Anlage ohne bestätigten Versand den Hinweis zum erneuten Versand', () => {
+    api.anlegen.mockReturnValue(of({ id: neuesKonto.id, einladungVersendet: false }));
+    api.liste.mockReturnValue(of([aktivesKonto, deaktiviertesKonto, neuesKonto]));
+
+    oeffneAnlage();
+    fuelleAnlageAus(neuesKonto.email);
+    sendeAnlageAb();
+
+    const meldung = host.querySelector('.meldung-erfolg')?.textContent;
+    expect(meldung).toContain('Das Benutzerkonto wurde angelegt.');
+    expect(meldung).toContain('Du kannst die Einladung in der Benutzerliste erneut senden.');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('form')).toBeNull();
+    expect(api.liste).toHaveBeenCalledTimes(2);
+
+    const zeile = Array.from(host.querySelectorAll('tbody tr'))
+      .find((element) => element.textContent?.includes(neuesKonto.kennung));
+    expect(zeile?.textContent).toContain('Einladung senden');
   });
 
   it('zeigt die Konfliktmeldung des Backends bei HTTP 409', () => {

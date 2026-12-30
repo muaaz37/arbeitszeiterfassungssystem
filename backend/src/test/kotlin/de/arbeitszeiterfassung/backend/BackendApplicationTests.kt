@@ -13,8 +13,9 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
-@SpringBootTest
+@SpringBootTest(properties = ["management.health.mail.enabled=false"])
 @AutoConfigureMockMvc
 @Import(
     BackendApplicationTests.TestEndpoint::class,
@@ -44,7 +45,7 @@ class BackendApplicationTests {
         val konto = benutzerRepository.speichereAktivesTestkonto()
         val admin = rollenRepository.findeAlle().single { it.bezeichnung == "ADMINISTRATION" }
         benutzerRepository.speichere(konto.copy(rollen = setOf(admin)))
-        val identitaet = jwt().jwt { it.subject(konto.keycloakId) }
+        val identitaet = jwt().jwt { it.subject(konto.supabaseSubject) }
 
         mockMvc.get("/api/v1/me/permissions") { with(identitaet) }.andExpect {
             status { isOk() }
@@ -63,7 +64,7 @@ class BackendApplicationTests {
     @Test
     fun `Berechtigungsabruf ohne Konto oder ohne Token wird abgewiesen`() {
         mockMvc.get("/api/v1/me/permissions") {
-            with(jwt().jwt { it.subject("unbekanntes-subject") })
+            with(jwt().jwt { it.subject(UUID.randomUUID().toString()) })
         }.andExpect { status { isForbidden() } }
 
         mockMvc.get("/api/v1/me/permissions").andExpect { status { isUnauthorized() } }
@@ -75,7 +76,7 @@ class BackendApplicationTests {
         val rollen = rollenRepository.findeAlle().associateBy { it.bezeichnung }
         val mitarbeiter = konto.copy(rollen = setOf(rollen.getValue("MITARBEITER")))
         val admin = konto.copy(rollen = setOf(rollen.getValue("ADMINISTRATION")))
-        val token = jwt().jwt { it.subject(konto.keycloakId) }
+        val token = jwt().jwt { it.subject(konto.supabaseSubject) }
         val pfad = "/api/v1/benutzer/testzugriff"
 
         mockMvc.get(pfad).andExpect { status { isUnauthorized() } }
@@ -110,7 +111,7 @@ class BackendApplicationTests {
     @Test
     fun `GET mit authentifizierter Testidentitaet erreicht den Testendpunkt`() {
         val konto = benutzerRepository.speichereAktivesTestkonto()
-        mockMvc.get("/api/test") { with(jwt().jwt { it.subject(konto.keycloakId) }) }.andExpect {
+        mockMvc.get("/api/test") { with(jwt().jwt { it.subject(konto.supabaseSubject) }) }.andExpect {
             status { isOk() }
             content { string("OK") }
         }
@@ -128,35 +129,34 @@ class BackendApplicationTests {
         val konto = benutzerRepository.speichereAktivesTestkonto()
         mockMvc.get("/api/v1/auth/me") {
             with(jwt().jwt { token ->
-                token.subject(konto.keycloakId)
-                token.claim("preferred_username", "test-user")
+                token.subject(konto.supabaseSubject)
+                token.claim("preferred_username", "abweichender-tokenname")
             })
         }.andExpect {
             status { isOk() }
-            jsonPath("$.subject") { value(konto.keycloakId) }
-            jsonPath("$.username") { value("test-user") }
+            jsonPath("$.subject") { value(konto.supabaseSubject) }
+            jsonPath("$.username") { value(konto.kennung) }
         }
     }
 
     @Test
     fun `GET auth me ohne Anwendungskonto liefert 403`() {
         mockMvc.get("/api/v1/auth/me") {
-            with(jwt().jwt { token ->
-                token.subject("keycloak-id-ohne-anwendungskonto")
-                token.claim("preferred_username", "test-user")
-            })
+            with(jwt().jwt { it.subject(UUID.randomUUID().toString()) })
         }.andExpect {
             status { isForbidden() }
         }
     }
 
     @Test
-    fun `GET auth me ohne preferred_username liefert 401`() {
+    fun `GET auth me ohne preferred_username liefert die gespeicherte Kennung`() {
         val konto = benutzerRepository.speichereAktivesTestkonto()
         mockMvc.get("/api/v1/auth/me") {
-            with(jwt().jwt { token -> token.subject(konto.keycloakId) })
+            with(jwt().jwt { it.subject(konto.supabaseSubject) })
         }.andExpect {
-            status { isUnauthorized() }
+            status { isOk() }
+            jsonPath("$.subject") { value(konto.supabaseSubject) }
+            jsonPath("$.username") { value(konto.kennung) }
         }
     }
 

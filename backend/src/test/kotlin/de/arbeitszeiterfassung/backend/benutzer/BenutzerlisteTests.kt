@@ -5,6 +5,7 @@ import de.arbeitszeiterfassung.backend.benutzer.domain.Benutzer
 import de.arbeitszeiterfassung.backend.benutzer.domain.BenutzerRepository
 import de.arbeitszeiterfassung.backend.benutzer.domain.RollenRepository
 import de.arbeitszeiterfassung.backend.speichereAktivesTestkonto
+import de.arbeitszeiterfassung.backend.supabaseSubject
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -38,7 +39,7 @@ class BenutzerlisteTests @Autowired constructor(
         val admin = kontoMitRollen("ADMINISTRATION", "MITARBEITER")
         val inaktiv = kontoMitRollen(aktiv = false)
 
-        val antwort = mvc.get(pfad) { with(jwt().jwt { it.subject(admin.keycloakId) }) }
+        val antwort = mvc.get(pfad) { with(jwt().jwt { it.subject(admin.supabaseSubject) }) }
             .andExpect { status { isOk() } }.andReturn().response
 
         val liste = JsonMapper.builder().build().readTree(antwort.contentAsByteArray)
@@ -66,7 +67,7 @@ class BenutzerlisteTests @Autowired constructor(
             jsonPath("$.status") { value(401) }
         }
         for (konto in listOf(kontoMitRollen("MITARBEITER"), kontoMitRollen("ADMINISTRATION", aktiv = false))) {
-            mvc.get(pfad) { with(jwt().jwt { it.subject(konto.keycloakId) }) }
+            mvc.get(pfad) { with(jwt().jwt { it.subject(konto.supabaseSubject) }) }
                 .andExpect {
                     status { isForbidden() }
                     jsonPath("$.code") { value("ZUGRIFF_VERWEIGERT") }
